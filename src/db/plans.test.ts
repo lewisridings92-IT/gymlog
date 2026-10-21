@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_PROFILE } from '@/lib/options'
 import { replaceAnchors } from './anchors'
 import { db } from './db'
-import { generateAndSavePlan, getActivePlan, recentLogs } from './plans'
+import { addPlanExercise, generateAndSavePlan, getActivePlan, recentLogs, removePlanExercise } from './plans'
 import { saveProfile } from './profile'
 
 beforeEach(async () => {
@@ -24,6 +24,19 @@ describe('plans', () => {
     expect((await getActivePlan())?.id).toBe(second.id)
     expect((await db.plans.get(first.id!))?.status).toBe('archived')
     expect(second.days.flatMap((d) => d.exercises.map((e) => e.name))).toContain('Hack Squat')
+  })
+
+  it('adds and removes exercises on the active plan', async () => {
+    await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+    const plan = await generateAndSavePlan()
+    const names = async (day: number) => (await getActivePlan())!.days[day].exercises.map((e) => e.name)
+
+    await addPlanExercise(plan.id!, 1, 'Cable Curl')
+    expect(await names(1)).toContain('Cable Curl')
+    expect(await names(0)).toEqual(plan.days[0].exercises.map((e) => e.name))
+
+    await removePlanExercise(plan.id!, 1, 'Cable Curl')
+    expect(await names(1)).toEqual(plan.days[1].exercises.map((e) => e.name))
   })
 
   it('returns recent completed logs, newest first', async () => {

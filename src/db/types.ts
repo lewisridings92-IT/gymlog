@@ -44,6 +44,9 @@ export interface PlanExercise {
 export interface PlanDay {
   day_name: string
   focus: string
+  // Heavy days use the low-rep main-lift prescription; volume days use higher reps.
+  // Missing on plans made before heavy/volume days existed (treated as heavy).
+  kind?: 'heavy' | 'volume'
   exercises: PlanExercise[]
 }
 

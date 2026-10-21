@@ -1,164 +1,191 @@
 import type { Equipment, MuscleGroup } from '@/db/types'
 
+// The movement an exercise trains. Splits ask for patterns so a week covers
+// each muscle in more than one way (e.g. both a hip hinge and a leg curl).
+export type Pattern =
+  | 'flat_press' | 'incline_press' | 'fly' // Chest
+  | 'vertical_pull' | 'row' | 'deadlift' | 'pullover' // Back
+  | 'overhead_press' | 'lateral' | 'rear_delt' // Shoulders
+  | 'squat' | 'lunge' | 'knee_ext' // Quads
+  | 'hinge' | 'leg_curl' // Hamstrings
+  | 'thrust' | 'abduction' | 'step_up' | 'sumo' // Glutes
+  | 'standing_calf' | 'seated_calf' // Calves
+  | 'curl' | 'lengthened_curl' | 'preacher' | 'hammer' | 'chin_up' // Biceps
+  | 'press' | 'overhead_ext' | 'extension' // Triceps
+  | 'flexion' | 'stability' // Abs
+  | 'wrist' | 'grip' // Forearms
+
 export interface Exercise {
   name: string
   muscle_group: MuscleGroup
   equipment: Equipment
   // Multi-joint lifts go first in a session and get lower rep ranges.
   compound: boolean
+  pattern: Pattern
+  // Other muscles that do real work in the lift. Each set counts as half a set
+  // for them when the weekly volume is worked out.
+  assists: MuscleGroup[]
 }
 
-type Row = [name: string, equipment: Equipment, compound: boolean]
+type Row = [name: string, equipment: Equipment, compound: boolean, pattern: Pattern, assists?: MuscleGroup[]]
 
 const C = true // compound
 const I = false // isolation
+
+// Assists only point to muscles that come later in the generator's muscle order
+// (see MUSCLE_ORDER in generator/rules.ts), so their credit is known in time.
+const TRI: MuscleGroup[] = ['Triceps']
+const BI: MuscleGroup[] = ['Biceps']
+const GLU: MuscleGroup[] = ['Glutes']
 
 // Grouped by the main muscle trained. Names are unique across the library.
 // Order matters: without anchors, the plan generator prefers earlier entries.
 const LIBRARY: Record<MuscleGroup, Row[]> = {
   Chest: [
-    ['Barbell Bench Press', 'Barbell', C],
-    ['Incline Barbell Bench Press', 'Barbell', C],
-    ['Dumbbell Bench Press', 'Dumbbell', C],
-    ['Incline DB Press', 'Dumbbell', C],
-    ['Dumbbell Fly', 'Dumbbell', I],
-    ['Machine Chest Press', 'Machine', C],
-    ['Incline Machine Press', 'Machine', C],
-    ['Pec Deck', 'Machine', I],
-    ['Cable Crossover', 'Cable', I],
-    ['Weighted Dips', 'Bodyweight', C],
-    ['Push-Up', 'Bodyweight', C],
-    ['Kettlebell Floor Press', 'Kettlebell', C],
-    ['Band Chest Press', 'Bands', C],
+    ['Barbell Bench Press', 'Barbell', C, 'flat_press', TRI],
+    ['Incline Barbell Bench Press', 'Barbell', C, 'incline_press', TRI],
+    ['Dumbbell Bench Press', 'Dumbbell', C, 'flat_press', TRI],
+    ['Incline DB Press', 'Dumbbell', C, 'incline_press', TRI],
+    ['Dumbbell Fly', 'Dumbbell', I, 'fly'],
+    ['Machine Chest Press', 'Machine', C, 'flat_press', TRI],
+    ['Incline Machine Press', 'Machine', C, 'incline_press', TRI],
+    ['Pec Deck', 'Machine', I, 'fly'],
+    ['Cable Crossover', 'Cable', I, 'fly'],
+    ['Weighted Dips', 'Bodyweight', C, 'flat_press', TRI],
+    ['Push-Up', 'Bodyweight', C, 'flat_press', TRI],
+    ['Kettlebell Floor Press', 'Kettlebell', C, 'flat_press', TRI],
+    ['Band Chest Press', 'Bands', C, 'flat_press', TRI],
   ],
   Back: [
-    ['Barbell Row', 'Barbell', C],
-    ['Lat Pulldown', 'Cable', C],
-    ['Pull-Up', 'Bodyweight', C],
-    ['Chest-Supported DB Row', 'Dumbbell', C],
-    ['Seated Cable Row', 'Cable', C],
-    ['One-Arm Dumbbell Row', 'Dumbbell', C],
-    ['Machine Row', 'Machine', C],
-    ['T-Bar Row', 'Machine', C],
-    ['Pendlay Row', 'Barbell', C],
-    ['Weighted Pull-Up', 'Bodyweight', C],
-    ['Chin-Up', 'Bodyweight', C],
-    ['Conventional Deadlift', 'Barbell', C],
-    ['Straight-Arm Pulldown', 'Cable', I],
-    ['Kettlebell Row', 'Kettlebell', C],
-    ['Band Lat Pulldown', 'Bands', C],
+    ['Barbell Row', 'Barbell', C, 'row', BI],
+    ['Lat Pulldown', 'Cable', C, 'vertical_pull', BI],
+    ['Pull-Up', 'Bodyweight', C, 'vertical_pull', BI],
+    ['Chest-Supported DB Row', 'Dumbbell', C, 'row', BI],
+    ['Seated Cable Row', 'Cable', C, 'row', BI],
+    ['One-Arm Dumbbell Row', 'Dumbbell', C, 'row', BI],
+    ['Machine Row', 'Machine', C, 'row', BI],
+    ['T-Bar Row', 'Machine', C, 'row', BI],
+    ['Pendlay Row', 'Barbell', C, 'row', BI],
+    ['Weighted Pull-Up', 'Bodyweight', C, 'vertical_pull', BI],
+    ['Chin-Up', 'Bodyweight', C, 'vertical_pull', BI],
+    ['Conventional Deadlift', 'Barbell', C, 'deadlift', ['Hamstrings', 'Glutes']],
+    ['Straight-Arm Pulldown', 'Cable', I, 'pullover'],
+    ['Kettlebell Row', 'Kettlebell', C, 'row', BI],
+    ['Band Lat Pulldown', 'Bands', C, 'vertical_pull', BI],
   ],
   Shoulders: [
-    ['Overhead Press', 'Barbell', C],
-    ['Seated DB Shoulder Press', 'Dumbbell', C],
-    ['Arnold Press', 'Dumbbell', C],
-    ['Dumbbell Lateral Raise', 'Dumbbell', I],
-    ['Rear Delt DB Fly', 'Dumbbell', I],
-    ['Machine Shoulder Press', 'Machine', C],
-    ['Machine Lateral Raise', 'Machine', I],
-    ['Reverse Pec Deck', 'Machine', I],
-    ['Cable Lateral Raise', 'Cable', I],
-    ['Face Pull', 'Cable', I],
-    ['Pike Push-Up', 'Bodyweight', C],
-    ['Kettlebell Press', 'Kettlebell', C],
-    ['Band Pull-Apart', 'Bands', I],
+    ['Overhead Press', 'Barbell', C, 'overhead_press', TRI],
+    ['Seated DB Shoulder Press', 'Dumbbell', C, 'overhead_press', TRI],
+    ['Arnold Press', 'Dumbbell', C, 'overhead_press', TRI],
+    ['Dumbbell Lateral Raise', 'Dumbbell', I, 'lateral'],
+    ['Rear Delt DB Fly', 'Dumbbell', I, 'rear_delt'],
+    ['Machine Shoulder Press', 'Machine', C, 'overhead_press', TRI],
+    ['Machine Lateral Raise', 'Machine', I, 'lateral'],
+    ['Reverse Pec Deck', 'Machine', I, 'rear_delt'],
+    ['Cable Lateral Raise', 'Cable', I, 'lateral'],
+    ['Face Pull', 'Cable', I, 'rear_delt'],
+    ['Pike Push-Up', 'Bodyweight', C, 'overhead_press', TRI],
+    ['Kettlebell Press', 'Kettlebell', C, 'overhead_press', TRI],
+    ['Band Pull-Apart', 'Bands', I, 'rear_delt'],
   ],
   Quads: [
-    ['Back Squat', 'Barbell', C],
-    ['Front Squat', 'Barbell', C],
-    ['Bulgarian Split Squat', 'Dumbbell', C],
-    ['Dumbbell Walking Lunge', 'Dumbbell', C],
-    ['Leg Press', 'Machine', C],
-    ['Hack Squat', 'Machine', C],
-    ['Belt Squat', 'Machine', C],
-    ['Leg Extension', 'Machine', I],
-    ['Pistol Squat', 'Bodyweight', C],
-    ['Sissy Squat', 'Bodyweight', I],
-    ['Goblet Squat', 'Kettlebell', C],
-    ['Banded Squat', 'Bands', C],
+    ['Back Squat', 'Barbell', C, 'squat', GLU],
+    ['Front Squat', 'Barbell', C, 'squat', GLU],
+    ['Bulgarian Split Squat', 'Dumbbell', C, 'lunge', GLU],
+    ['Dumbbell Walking Lunge', 'Dumbbell', C, 'lunge', GLU],
+    ['Leg Press', 'Machine', C, 'squat', GLU],
+    ['Hack Squat', 'Machine', C, 'squat', GLU],
+    ['Belt Squat', 'Machine', C, 'squat', GLU],
+    ['Leg Extension', 'Machine', I, 'knee_ext'],
+    ['Pistol Squat', 'Bodyweight', C, 'lunge', GLU],
+    ['Sissy Squat', 'Bodyweight', I, 'knee_ext'],
+    ['Goblet Squat', 'Kettlebell', C, 'squat', GLU],
+    ['Banded Squat', 'Bands', C, 'squat', GLU],
   ],
   Hamstrings: [
-    ['Romanian Deadlift', 'Barbell', C],
-    ['Dumbbell RDL', 'Dumbbell', C],
-    ['Good Morning', 'Barbell', C],
-    ['Stiff-Leg Deadlift', 'Barbell', C],
-    ['Lying Leg Curl', 'Machine', I],
-    ['Seated Leg Curl', 'Machine', I],
-    ['Cable Pull-Through', 'Cable', C],
-    ['Nordic Curl', 'Bodyweight', I],
-    ['Kettlebell Swing', 'Kettlebell', C],
-    ['Band Leg Curl', 'Bands', I],
+    ['Romanian Deadlift', 'Barbell', C, 'hinge', GLU],
+    ['Dumbbell RDL', 'Dumbbell', C, 'hinge', GLU],
+    ['Good Morning', 'Barbell', C, 'hinge', GLU],
+    ['Stiff-Leg Deadlift', 'Barbell', C, 'hinge', GLU],
+    ['Lying Leg Curl', 'Machine', I, 'leg_curl'],
+    ['Seated Leg Curl', 'Machine', I, 'leg_curl'],
+    ['Cable Pull-Through', 'Cable', C, 'hinge', GLU],
+    ['Nordic Curl', 'Bodyweight', I, 'leg_curl'],
+    ['Kettlebell Swing', 'Kettlebell', C, 'hinge', GLU],
+    ['Band Leg Curl', 'Bands', I, 'leg_curl'],
   ],
   Glutes: [
-    ['Barbell Hip Thrust', 'Barbell', C],
-    ['Machine Hip Thrust', 'Machine', C],
-    ['Dumbbell Step-Up', 'Dumbbell', C],
-    ['Sumo Deadlift', 'Barbell', C],
-    ['Hip Abduction Machine', 'Machine', I],
-    ['Cable Kickback', 'Cable', I],
-    ['Single-Leg Glute Bridge', 'Bodyweight', I],
-    ['45° Back Extension', 'Bodyweight', I],
-    ['Kettlebell Sumo Deadlift', 'Kettlebell', C],
-    ['Banded Glute Bridge', 'Bands', I],
+    ['Barbell Hip Thrust', 'Barbell', C, 'thrust'],
+    ['Machine Hip Thrust', 'Machine', C, 'thrust'],
+    ['Dumbbell Step-Up', 'Dumbbell', C, 'step_up'],
+    ['Sumo Deadlift', 'Barbell', C, 'sumo'],
+    ['Hip Abduction Machine', 'Machine', I, 'abduction'],
+    ['Cable Kickback', 'Cable', I, 'thrust'],
+    ['Single-Leg Glute Bridge', 'Bodyweight', I, 'thrust'],
+    ['45° Back Extension', 'Bodyweight', I, 'thrust'],
+    ['Kettlebell Sumo Deadlift', 'Kettlebell', C, 'sumo'],
+    ['Banded Glute Bridge', 'Bands', I, 'thrust'],
   ],
   Calves: [
-    ['Barbell Calf Raise', 'Barbell', I],
-    ['Single-Leg DB Calf Raise', 'Dumbbell', I],
-    ['Standing Calf Raise', 'Machine', I],
-    ['Seated Calf Raise', 'Machine', I],
-    ['Leg Press Calf Raise', 'Machine', I],
-    ['Bodyweight Calf Raise', 'Bodyweight', I],
+    ['Barbell Calf Raise', 'Barbell', I, 'standing_calf'],
+    ['Single-Leg DB Calf Raise', 'Dumbbell', I, 'standing_calf'],
+    ['Standing Calf Raise', 'Machine', I, 'standing_calf'],
+    ['Seated Calf Raise', 'Machine', I, 'seated_calf'],
+    ['Leg Press Calf Raise', 'Machine', I, 'standing_calf'],
+    ['Bodyweight Calf Raise', 'Bodyweight', I, 'standing_calf'],
   ],
   Biceps: [
-    ['Barbell Curl', 'Barbell', I],
-    ['EZ Bar Curl', 'EZ Bar', I],
-    ['EZ Bar Preacher Curl', 'EZ Bar', I],
-    ['Dumbbell Curl', 'Dumbbell', I],
-    ['Incline Dumbbell Curl', 'Dumbbell', I],
-    ['Hammer Curl', 'Dumbbell', I],
-    ['Machine Preacher Curl', 'Machine', I],
-    ['Cable Curl', 'Cable', I],
-    ['Close-Grip Chin-Up', 'Bodyweight', C],
-    ['Band Curl', 'Bands', I],
+    ['Barbell Curl', 'Barbell', I, 'curl'],
+    ['EZ Bar Curl', 'EZ Bar', I, 'curl'],
+    ['EZ Bar Preacher Curl', 'EZ Bar', I, 'preacher'],
+    ['Dumbbell Curl', 'Dumbbell', I, 'curl'],
+    ['Incline Dumbbell Curl', 'Dumbbell', I, 'lengthened_curl'],
+    ['Hammer Curl', 'Dumbbell', I, 'hammer'],
+    ['Machine Preacher Curl', 'Machine', I, 'preacher'],
+    ['Cable Curl', 'Cable', I, 'curl'],
+    ['Close-Grip Chin-Up', 'Bodyweight', C, 'chin_up'],
+    ['Band Curl', 'Bands', I, 'curl'],
   ],
   Triceps: [
-    ['Close-Grip Bench Press', 'Barbell', C],
-    ['EZ Bar Skull Crusher', 'EZ Bar', I],
-    ['Dumbbell Overhead Extension', 'Dumbbell', I],
-    ['Machine Dip', 'Machine', C],
-    ['Cable Pushdown', 'Cable', I],
-    ['Overhead Cable Extension', 'Cable', I],
-    ['Dips', 'Bodyweight', C],
-    ['Diamond Push-Up', 'Bodyweight', C],
-    ['Band Pushdown', 'Bands', I],
+    ['Close-Grip Bench Press', 'Barbell', C, 'press'],
+    ['EZ Bar Skull Crusher', 'EZ Bar', I, 'extension'],
+    ['Dumbbell Overhead Extension', 'Dumbbell', I, 'overhead_ext'],
+    ['Machine Dip', 'Machine', C, 'press'],
+    ['Cable Pushdown', 'Cable', I, 'extension'],
+    ['Overhead Cable Extension', 'Cable', I, 'overhead_ext'],
+    ['Dips', 'Bodyweight', C, 'press'],
+    ['Diamond Push-Up', 'Bodyweight', C, 'press'],
+    ['Band Pushdown', 'Bands', I, 'extension'],
   ],
   Abs: [
-    ['Weighted Decline Sit-Up', 'Dumbbell', I],
-    ['Machine Crunch', 'Machine', I],
-    ['Cable Crunch', 'Cable', I],
-    ['Pallof Press', 'Cable', I],
-    ['Hanging Leg Raise', 'Bodyweight', I],
-    ['Ab Wheel Rollout', 'Bodyweight', I],
-    ['Plank', 'Bodyweight', I],
-    ['Band Pallof Press', 'Bands', I],
+    ['Weighted Decline Sit-Up', 'Dumbbell', I, 'flexion'],
+    ['Machine Crunch', 'Machine', I, 'flexion'],
+    ['Cable Crunch', 'Cable', I, 'flexion'],
+    ['Pallof Press', 'Cable', I, 'stability'],
+    ['Hanging Leg Raise', 'Bodyweight', I, 'flexion'],
+    ['Ab Wheel Rollout', 'Bodyweight', I, 'stability'],
+    ['Plank', 'Bodyweight', I, 'stability'],
+    ['Band Pallof Press', 'Bands', I, 'stability'],
   ],
   Forearms: [
-    ['Barbell Wrist Curl', 'Barbell', I],
-    ['Reverse EZ Bar Curl', 'EZ Bar', I],
-    ['Dumbbell Wrist Curl', 'Dumbbell', I],
-    ["Farmer's Carry", 'Dumbbell', I],
-    ['Cable Reverse Curl', 'Cable', I],
-    ['Dead Hang', 'Bodyweight', I],
-    ["Kettlebell Farmer's Carry", 'Kettlebell', I],
+    ['Barbell Wrist Curl', 'Barbell', I, 'wrist'],
+    ['Reverse EZ Bar Curl', 'EZ Bar', I, 'wrist'],
+    ['Dumbbell Wrist Curl', 'Dumbbell', I, 'wrist'],
+    ["Farmer's Carry", 'Dumbbell', I, 'grip'],
+    ['Cable Reverse Curl', 'Cable', I, 'wrist'],
+    ['Dead Hang', 'Bodyweight', I, 'grip'],
+    ["Kettlebell Farmer's Carry", 'Kettlebell', I, 'grip'],
   ],
 }
 
 export const EXERCISES: Exercise[] = Object.entries(LIBRARY).flatMap(([muscle, rows]) =>
-  rows.map(([name, equipment, compound]) => ({
+  rows.map(([name, equipment, compound, pattern, assists = []]) => ({
     name,
     muscle_group: muscle as MuscleGroup,
     equipment,
     compound,
+    pattern,
+    assists,
   })),
 )
 

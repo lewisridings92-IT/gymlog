@@ -1,12 +1,13 @@
 import type {
-  AnchorExercise, MuscleGroup, PlanDay, PlanExercise, UserProfile, WorkoutLog, WorkoutPlan,
+  AnchorExercise, Goal, MuscleGroup, PlanDay, PlanExercise, UserProfile, WorkoutLog, WorkoutPlan,
 } from '@/db/types'
-import { type Exercise, exercisesFor, findExercise, isTimed } from '@/lib/exercises'
+import { type Exercise, exercisesFor, findExercise, isTimed, type Pattern } from '@/lib/exercises'
 import { goalLabel } from '@/lib/options'
 import { isStalled, suggestNext } from '@/lib/progression'
 import {
-  COMPOUND_WARM_UP_SETS_MIN, MAIN_LIFTS_PER_DAY, MAX_SETS_PER_MUSCLE_PER_DAY, musclePriority, PRESCRIPTIONS,
-  type Prescription, SETUP_MIN, setsPerExercise, splitFor, TIMED_REPS, WARM_UP_MIN, WORK_SEC, weeklySets,
+  COMPOUND_WARM_UP_SETS_MIN, type DayKind, directSets, KEY_PATTERNS, MAIN_LIFTS_PER_DAY, MUSCLE_ORDER, musclePriority,
+  PRESCRIPTIONS, type Prescription, SETUP_MIN, setsPerExercise, splitFor, spreadSets, TIMED_REPS, WARM_UP_MIN, WORK_SEC,
+  weeklySets,
 } from './rules'
 
 export interface GenerateInput {
@@ -29,10 +30,8 @@ export function generatePlan({ profile, anchors, logs = [], now = new Date() }: 
   const goal = profile.goals[0] ?? 'hypertrophy'
   const split = splitFor(profile.frequency)
   const rx = PRESCRIPTIONS[goal]
-
-  // How many days train each muscle, to spread its weekly sets.
-  const daysPerMuscle = new Map<MuscleGroup, number>()
-  for (const d of split.days) for (const m of d.muscles) daysPerMuscle.set(m, (daysPerMuscle.get(m) ?? 0) + 1)
+  // Strength and power blocks practise the main lift on every day that trains its muscle.
+  const repeatPrimary = goal === 'maximal_strength' || goal === 'power'
 
   // Exercises that have stopped progressing are swapped out, unless they are the main anchor.
   const primaryAnchors = new Set(anchors.filter((a) => a.is_primary).map((a) => a.exercise_name))
@@ -41,42 +40,62 @@ export function generatePlan({ profile, anchors, logs = [], now = new Date() }: 
   )
   const avoid = new Set([...stalled].filter((n) => !primaryAnchors.has(n)))
 
-  const occurrence = new Map<MuscleGroup, number>()
-  let trimmedDays = 0
+  // Plan one muscle at a time across the whole week, so a muscle's days get
+  // different exercises and compound lifts can credit the muscles they assist.
+  const usedToday = split.days.map(() => new Set<string>())
+  const byMuscle = split.days.map(() => new Map<MuscleGroup, Draft[]>())
+  const credit = new Map<MuscleGroup, number>()
 
-  const days: PlanDay[] = split.days.map((template) => {
-    const used = new Set<string>()
-    const drafts: Draft[] = []
+  for (const muscle of MUSCLE_ORDER) {
+    const dayIdx = split.days.flatMap((d, i) => (d.slots.some((s) => s.muscle === muscle) ? [i] : []))
+    if (!dayIdx.length) continue
+    const usedThisWeek = new Set<string>()
+    const target = weeklySets(muscle, profile.experience_level, goal)
+    const direct = directSets(target, credit.get(muscle) ?? 0, dayIdx.length)
+    const perDay = spreadSets(direct, dayIdx.map((i) => split.days[i].kind))
 
-    for (const muscle of template.muscles) {
-      const k = occurrence.get(muscle) ?? 0
-      occurrence.set(muscle, k + 1)
-
-      const daySets = Math.min(
-        MAX_SETS_PER_MUSCLE_PER_DAY,
-        Math.ceil(weeklySets(muscle, profile.experience_level, goal) / daysPerMuscle.get(muscle)!),
-      )
-      setsPerExercise(daySets, muscle).forEach((sets, slot) => {
-        const ex = pickExercise(muscle, slot, k, profile, anchors, used, avoid)
+    dayIdx.forEach((di, n) => {
+      const template = split.days[di]
+      const patterns = template.slots.find((s) => s.muscle === muscle)!.patterns
+      const drafts: Draft[] = []
+      const patternsToday = new Set<Pattern>()
+      setsPerExercise(perDay[n], muscle, patterns.length).forEach((sets, slot) => {
+        const ex = pickExercise({
+          muscle, slot, pattern: patterns[slot], profile, anchors, avoid,
+          usedToday: usedToday[di], usedThisWeek, patternsToday, kind: template.kind,
+          allowPrimary: template.kind === 'heavy' || repeatPrimary,
+        })
         if (!ex) return
-        used.add(ex.name)
+        usedToday[di].add(ex.name)
+        usedThisWeek.add(ex.name)
+        patternsToday.add(ex.pattern)
+        for (const m of ex.assists) credit.set(m, (credit.get(m) ?? 0) + sets)
         drafts.push({ ex, sets, prescription: rx.isolation, firstForMuscle: slot === 0 })
       })
-    }
+      byMuscle[di].set(muscle, drafts)
+    })
+  }
+
+  let trimmedDays = 0
+
+  const days: PlanDay[] = split.days.map((template, di) => {
+    const drafts = template.slots.flatMap((s) => byMuscle[di].get(s.muscle) ?? [])
 
     // Compound lifts first, keeping the day's muscle order within each group.
     const ordered = assignPrescriptions(
       [...drafts.filter((d) => d.ex.compound), ...drafts.filter((d) => !d.ex.compound)],
       rx,
+      template.kind,
     )
     // Re-assign after trimming in case a main lift was dropped.
-    const fitted = assignPrescriptions(fitToSession(ordered, profile.session_length), rx)
+    const fitted = assignPrescriptions(fitToSession(ordered, profile.session_length), rx, template.kind)
     if (fitted.length < ordered.length || totalSets(fitted) < totalSets(ordered)) trimmedDays++
 
     return {
       day_name: template.day_name,
       focus: template.focus,
-      exercises: fitted.map((d, i) => toPlanExercise(d, i === 0, rx.note, logs, stalled)),
+      kind: template.kind,
+      exercises: fitted.map((d, i) => toPlanExercise(d, i === 0 && template.kind === 'heavy', rx.note, logs, stalled)),
     }
   })
 
@@ -90,11 +109,17 @@ export function generatePlan({ profile, anchors, logs = [], now = new Date() }: 
   }
 }
 
-// The first compound lifts of the day are the heavy main lifts; later compounds are secondary.
-function assignPrescriptions(drafts: Draft[], rx: (typeof PRESCRIPTIONS)[keyof typeof PRESCRIPTIONS]): Draft[] {
+// On heavy days the first compound lifts are the main lifts and later compounds
+// are secondary. On volume days every compound lift uses the volume prescription.
+function assignPrescriptions(
+  drafts: Draft[],
+  rx: (typeof PRESCRIPTIONS)[keyof typeof PRESCRIPTIONS],
+  kind: DayKind,
+): Draft[] {
   let compounds = 0
   return drafts.map((d) => {
     if (!d.ex.compound) return { ...d, prescription: rx.isolation }
+    if (kind === 'volume') return { ...d, prescription: rx.volume }
     const main = compounds++ < MAIN_LIFTS_PER_DAY
     return { ...d, prescription: main ? rx.compound : rx.secondary }
   })
@@ -102,15 +127,23 @@ function assignPrescriptions(drafts: Draft[], rx: (typeof PRESCRIPTIONS)[keyof t
 
 // ── Exercise choice ──────────────────────────────────────────────────────────
 
-function pickExercise(
-  muscle: MuscleGroup,
-  slot: number,
-  occurrence: number,
-  profile: UserProfile,
-  anchors: AnchorExercise[],
-  usedToday: Set<string>,
-  avoid: Set<string>,
-): Exercise | undefined {
+interface PickInput {
+  muscle: MuscleGroup
+  slot: number // 0 for the muscle's first exercise of the day
+  pattern: Pattern | undefined // the movement the day asks for, if any
+  profile: UserProfile
+  anchors: AnchorExercise[]
+  usedToday: Set<string>
+  usedThisWeek: Set<string> // exercises already picked for this muscle on earlier days
+  patternsToday: Set<Pattern> // movements this muscle has already done today
+  avoid: Set<string>
+  kind: DayKind
+  allowPrimary: boolean // false on volume days, unless the goal repeats the main lift
+}
+
+function pickExercise({
+  muscle, slot, pattern, profile, anchors, usedToday, usedThisWeek, patternsToday, avoid, kind, allowPrimary,
+}: PickInput): Exercise | undefined {
   const available = exercisesFor(muscle, profile.equipment)
   const anchorEx = anchors
     .filter((a) => a.muscle_group === muscle)
@@ -124,20 +157,40 @@ function pickExercise(
   const candidates = fresh.filter((e) => !avoid.has(e.name)).length ? fresh.filter((e) => !avoid.has(e.name)) : fresh
   if (!candidates.length) return undefined
 
-  // The main anchor always opens the muscle's work, whatever type it is.
-  const primary = candidates.find((e) => e.name === primaryOf(anchors, muscle))
-  if (slot === 0 && primary) return primary
+  // The main anchor opens the muscle's work on heavy days, whatever type it is.
+  // It is also used the first time a muscle comes up if that is on a volume day.
+  const primaryName = primaryOf(anchors, muscle)
+  const primary = candidates.find((e) => e.name === primaryName)
+  if (slot === 0 && primary && (allowPrimary || !usedThisWeek.has(primary.name))) return primary
+  const others = candidates.filter((e) => e !== primary)
+  const list = others.length ? others : candidates
 
-  // First slot prefers a compound lift, later slots prefer isolation work.
+  // How well an exercise fits the slot, 0 = best. A requested movement comes
+  // first. Without one, the first slot wants a compound lift and later slots want
+  // isolation work for a movement this muscle hasn't done yet today.
   const wantCompound = slot === 0
-  const preferred = candidates.filter((e) => e.compound === wantCompound)
-  const list = preferred.length ? preferred : candidates
+  const fit = (e: Exercise) => {
+    const rightType = e.compound === wantCompound
+    if (pattern) return e.pattern === pattern ? 0 : rightType ? 2 : 3
+    if (slot === 0) return rightType ? 0 : 2
+    return (patternsToday.has(e.pattern) ? 2 : 0) + (rightType ? 0 : 1)
+  }
 
-  // Anchors come first. Rotate through them (or the top few library picks)
-  // so a muscle trained twice a week gets some variety.
-  const anchorsInList = list.filter((e) => anchorNames.has(e.name))
-  const pool = anchorsInList.length ? anchorsInList : list.slice(0, 3)
-  return pool[occurrence % pool.length]
+  // Lower rank wins; ties keep library order (anchors first).
+  // 1. Anchors that fit the slot, then other anchors of the right type, then
+  //    library exercises by fit.
+  // 2. Within each, something not done for this muscle earlier in the week
+  //    (exercise variety), so variety never costs a movement the day asked for.
+  // 3. On volume days, machines, cables and dumbbells over barbells: easier to
+  //    take high-rep sets close to failure safely.
+  const tier = (e: Exercise) => {
+    const f = fit(e)
+    if (anchorNames.has(e.name)) return f === 0 ? 0 : f <= 2 ? 1 : 6
+    return 2 + f
+  }
+  const rank = (e: Exercise) =>
+    tier(e) * 4 + (usedThisWeek.has(e.name) ? 2 : 0) + (kind === 'volume' && e.equipment === 'Barbell' ? 1 : 0)
+  return list.reduce((best, e) => (rank(e) < rank(best) ? e : best))
 }
 
 function primaryOf(anchors: AnchorExercise[], muscle: MuscleGroup): string | undefined {
@@ -159,7 +212,10 @@ export function estimateMinutes(drafts: Pick<Draft, 'ex' | 'sets' | 'prescriptio
 
 // Lower score = dropped first.
 function keepScore(d: Draft): number {
-  return musclePriority(d.ex.muscle_group) + (d.ex.compound ? 2 : 0) + (d.firstForMuscle ? 5 : 0)
+  // A muscle's first exercise outranks most second exercises, so trimming thins
+  // out big muscles before it drops a smaller muscle from the day.
+  return musclePriority(d.ex.muscle_group) + (d.ex.compound ? 2 : 0) + (d.firstForMuscle ? 10 : 0)
+    + (KEY_PATTERNS.has(d.ex.pattern) ? 2 : 0)
 }
 
 function fitToSession(drafts: Draft[], minutes: number): Draft[] {
@@ -226,10 +282,11 @@ function summarise(
   anchors: AnchorExercise[],
   trimmedDays: number,
 ): string {
-  const rx = PRESCRIPTIONS[goal].compound
+  const { compound: rx, volume } = PRESCRIPTIONS[goal]
   const parts = [
     `${profile.frequency} days a week, ${splitName.toLowerCase()} split, built for ${goalLabel(goal).toLowerCase()}.`,
-    `Main lifts use ${rx.reps} reps at ${rx.rir} reps in reserve with ${rx.rest} rest.`,
+    `Heavy days: main lifts use ${rx.reps} reps at ${rx.rir} reps in reserve with ${rx.rest} rest.`,
+    `Volume days use ${volume.reps} reps on compound lifts and different exercises, so each muscle gets two kinds of session.`,
   ]
   const primaries = anchors.filter((a) => a.is_primary).map((a) => a.exercise_name)
   if (primaries.length) parts.push(`Built around your anchors: ${primaries.join(', ')}.`)
@@ -239,6 +296,41 @@ function summarise(
 
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)]
+}
+
+// ── Editing a saved plan ─────────────────────────────────────────────────────
+
+export const ADDED_SETS = 3
+
+// Adds a library exercise to a plan day with the prescription the generator
+// would give it: compound lifts go after the day's other compound lifts,
+// isolation lifts go last. Returns the day unchanged if the name is unknown or
+// already in the day.
+export function addExerciseToDay(day: PlanDay, name: string, goal: Goal): PlanDay {
+  const ex = findExercise(name)
+  if (!ex || day.exercises.some((e) => e.name === name)) return day
+  const rx = PRESCRIPTIONS[goal]
+  const compounds = day.exercises.filter((e) => findExercise(e.name)?.compound).length
+  const prescription = !ex.compound ? rx.isolation
+    : day.kind === 'volume' ? rx.volume
+    : compounds < MAIN_LIFTS_PER_DAY ? rx.compound
+    : rx.secondary
+  const added: PlanExercise = {
+    name: ex.name,
+    muscle_group: ex.muscle_group,
+    sets: ADDED_SETS,
+    reps: isTimed(ex.name) ? TIMED_REPS : prescription.reps,
+    rir: prescription.rir,
+    rest: prescription.rest,
+  }
+  // Compound lifts were placed first, so the first isolation lift marks the end of them.
+  const firstIsolation = day.exercises.findIndex((e) => !findExercise(e.name)?.compound)
+  const at = ex.compound && firstIsolation !== -1 ? firstIsolation : day.exercises.length
+  return { ...day, exercises: [...day.exercises.slice(0, at), added, ...day.exercises.slice(at)] }
+}
+
+export function removeExerciseFromDay(day: PlanDay, name: string): PlanDay {
+  return { ...day, exercises: day.exercises.filter((e) => e.name !== name) }
 }
 
 // Estimated length of a saved plan day, for display.

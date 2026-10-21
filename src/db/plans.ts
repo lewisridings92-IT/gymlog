@@ -1,8 +1,8 @@
-import { generatePlan } from '@/lib/generator/generate'
+import { addExerciseToDay, generatePlan, removeExerciseFromDay } from '@/lib/generator/generate'
 import { getAnchors } from './anchors'
 import { db } from './db'
 import { getProfile } from './profile'
-import type { WorkoutLog, WorkoutPlan } from './types'
+import type { PlanDay, WorkoutLog, WorkoutPlan } from './types'
 
 // The number of recent sessions used when regenerating (as in the Base44 app).
 export const RECENT_LOGS = 6
@@ -30,4 +30,26 @@ export async function generateAndSavePlan(): Promise<WorkoutPlan> {
   const plan = generatePlan({ profile, anchors: await getAnchors(), logs: await recentLogs() })
   const id = await saveNewPlan(plan)
   return { ...plan, id }
+}
+
+// ── Editing the active plan ──────────────────────────────────────────────────
+// Edits change the saved plan in place. Sessions already started keep their own
+// copy of the day, and regenerating replaces the plan (edits included).
+
+async function updateDay(planId: number, dayIndex: number, change: (day: PlanDay) => PlanDay): Promise<void> {
+  await db.transaction('rw', db.plans, async () => {
+    const plan = await db.plans.get(planId)
+    if (!plan?.days[dayIndex]) throw new Error('Plan day not found')
+    const days = plan.days.map((d, i) => (i === dayIndex ? change(d) : d))
+    await db.plans.update(planId, { days })
+  })
+}
+
+export async function addPlanExercise(planId: number, dayIndex: number, name: string): Promise<void> {
+  const goal = (await getProfile())?.goals[0] ?? 'hypertrophy'
+  await updateDay(planId, dayIndex, (day) => addExerciseToDay(day, name, goal))
+}
+
+export async function removePlanExercise(planId: number, dayIndex: number, name: string): Promise<void> {
+  await updateDay(planId, dayIndex, (day) => removeExerciseFromDay(day, name))
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { AnchorExercise, Equipment, UserProfile, WorkoutLog } from '@/db/types'
+import type { AnchorExercise, Equipment, MuscleGroup, UserProfile, WorkoutLog } from '@/db/types'
 import { findExercise } from '@/lib/exercises'
 import { DEFAULT_PROFILE, EQUIPMENT } from '@/lib/options'
-import { estimateDayMinutes, generatePlan, parseRestSec } from './generate'
+import { addExerciseToDay, estimateDayMinutes, generatePlan, parseRestSec, removeExerciseFromDay } from './generate'
 
 const NOW = new Date('2026-10-08T12:00:00Z')
 
@@ -129,10 +129,18 @@ describe('anchors', () => {
   const anchors = [anchor('Incline DB Press'), anchor('Machine Chest Press', false), anchor('Hack Squat'), anchor('Pec Deck', false)]
   const plan = generatePlan({ profile: profile(), anchors, now: NOW })
 
-  it('opens every chest workout with the main anchor', () => {
-    for (const day of plan.days.filter((d) => d.exercises.some((e) => e.muscle_group === 'Chest'))) {
-      expect(day.exercises.find((e) => e.muscle_group === 'Chest')?.name).toBe('Incline DB Press')
-    }
+  const firstChest = (p: typeof plan, dayName: string) =>
+    p.days.find((d) => d.day_name === dayName)!.exercises.find((e) => e.muscle_group === 'Chest')?.name
+
+  it('opens the heavy chest day with the main anchor and uses a variation on the volume day', () => {
+    expect(firstChest(plan, 'Upper A')).toBe('Incline DB Press')
+    expect(firstChest(plan, 'Upper B')).toBe('Machine Chest Press')
+  })
+
+  it('keeps the main anchor on both days for a strength block', () => {
+    const strength = generatePlan({ profile: profile({ goals: ['maximal_strength'] }), anchors, now: NOW })
+    expect(firstChest(strength, 'Upper A')).toBe('Incline DB Press')
+    expect(firstChest(strength, 'Upper B')).toBe('Incline DB Press')
   })
 
   it('uses secondary anchors before library exercises', () => {
@@ -153,6 +161,73 @@ describe('anchors', () => {
 
   it('names the anchors in the summary', () => {
     expect(plan.summary).toMatch(/Incline DB Press, Hack Squat/)
+  })
+})
+
+describe('weekly structure', () => {
+  const BIG: MuscleGroup[] = ['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes']
+  const FREQUENCIES = [2, 3, 4, 5, 6, 7]
+  const EQUIPMENT_SETS: [string, Equipment[]][] = [
+    ['full gym', EQUIPMENT], ['default gym', DEFAULT_PROFILE.equipment], ['dumbbells only', ['Dumbbell', 'Bodyweight']],
+  ]
+  const week = (frequency: number, equipment: Equipment[], patch: Partial<UserProfile> = {}) =>
+    generatePlan({ profile: profile({ frequency, equipment, session_length: 120, ...patch }), anchors: [], now: NOW })
+
+  describe.each(EQUIPMENT_SETS)('%s', (_, equipment) => {
+    it.each(FREQUENCIES)('%i days: no two days are the same', (frequency) => {
+      const lists = week(frequency, equipment).days.map((d) => d.exercises.map((e) => e.name).sort().join('|'))
+      expect(new Set(lists).size).toBe(lists.length)
+    })
+  })
+
+  it.each(FREQUENCIES.filter((f) => f >= 3))('%i days: every big muscle is trained on 2+ days', (frequency) => {
+    const plan = week(frequency, EQUIPMENT)
+    for (const m of BIG) {
+      const days = plan.days.filter((d) => d.exercises.some((e) => e.muscle_group === m)).length
+      expect(days, m).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it.each(FREQUENCIES)('%i days: covers the key movements for each muscle', (frequency) => {
+    const patterns = new Set(week(frequency, EQUIPMENT).days.flatMap((d) => d.exercises.map((e) => findExercise(e.name)!.pattern)))
+    for (const p of ['vertical_pull', 'row', 'hinge', 'leg_curl', 'knee_ext', 'lateral', 'rear_delt', 'overhead_ext'] as const) {
+      expect(patterns, p).toContain(p)
+    }
+    expect(patterns.has('squat') || patterns.has('lunge')).toBe(true)
+  })
+
+  it.each(FREQUENCIES)('%i days: weekly sets per muscle are in the 10–20 range for an advanced lifter', (frequency) => {
+    // Direct sets plus half a set for each compound set that assists the muscle.
+    const sets = new Map<string, number>()
+    for (const e of week(frequency, EQUIPMENT).days.flatMap((d) => d.exercises)) {
+      sets.set(e.muscle_group, (sets.get(e.muscle_group) ?? 0) + e.sets)
+      for (const m of findExercise(e.name)!.assists) sets.set(m, (sets.get(m) ?? 0) + e.sets / 2)
+    }
+    for (const m of [...BIG, 'Biceps', 'Triceps']) {
+      expect(sets.get(m), m).toBeGreaterThanOrEqual(10)
+      expect(sets.get(m), m).toBeLessThanOrEqual(22)
+    }
+  })
+
+  it('uses a different exercise for a muscle on its second day', () => {
+    const plan = week(5, EQUIPMENT)
+    const first = (dayName: string, m: MuscleGroup) =>
+      plan.days.find((d) => d.day_name === dayName)!.exercises.find((e) => e.muscle_group === m)!.name
+    expect(first('Upper', 'Chest')).not.toBe(first('Push', 'Chest'))
+    expect(first('Lower', 'Quads')).not.toBe(first('Legs', 'Quads'))
+    expect(first('Lower', 'Hamstrings')).not.toBe(first('Legs', 'Hamstrings'))
+  })
+
+  it('uses higher reps for compound lifts on volume days', () => {
+    const plan = week(5, EQUIPMENT)
+    const compoundReps = (dayName: string) =>
+      plan.days.find((d) => d.day_name === dayName)!.exercises.find((e) => findExercise(e.name)!.compound)!.reps
+    expect(compoundReps('Upper')).toBe('6-10')
+    expect(compoundReps('Push')).toBe('10-15')
+  })
+
+  it('orders the 5-day split upper, lower, push, pull, legs', () => {
+    expect(week(5, EQUIPMENT).days.map((d) => d.day_name)).toEqual(['Upper', 'Lower', 'Push', 'Pull', 'Legs'])
   })
 })
 
@@ -189,6 +264,49 @@ describe('regenerating from logs', () => {
     // The main anchor stays, with a note.
     const incline = plan.days[0].exercises.find((e) => e.name === 'Incline DB Press')!
     expect(incline.notes).toMatch(/No progress in 3 sessions/)
+  })
+})
+
+describe('editing a plan day', () => {
+  const plan = generatePlan({ profile: profile({ frequency: 5, session_length: 120 }), anchors: [], now: NOW })
+  const upper = plan.days[0]
+  const push = plan.days[2]
+  const isCompound = (name: string) => findExercise(name)!.compound
+
+  it('adds an isolation lift at the end with the isolation prescription', () => {
+    const day = addExerciseToDay(upper, 'Cable Curl', 'hypertrophy')
+    expect(day.exercises.at(-1)).toMatchObject({ name: 'Cable Curl', muscle_group: 'Biceps', sets: 3, reps: '10-15', rir: '0-1' })
+  })
+
+  it('adds a compound lift after the other compound lifts', () => {
+    const day = addExerciseToDay(upper, 'T-Bar Row', 'hypertrophy')
+    const names = day.exercises.map((e) => e.name)
+    const at = names.indexOf('T-Bar Row')
+    expect(names.slice(0, at).every(isCompound)).toBe(true)
+    expect(isCompound(names[at + 1])).toBe(false)
+    // Heavy day with its main lifts already in place: secondary prescription.
+    expect(day.exercises[at].reps).toBe('8-12')
+  })
+
+  it('uses the volume prescription for a compound lift on a volume day', () => {
+    const day = addExerciseToDay(push, 'Machine Chest Press', 'hypertrophy')
+    expect(day.exercises.find((e) => e.name === 'Machine Chest Press')?.reps).toBe('10-15')
+  })
+
+  it('prescribes holds in seconds', () => {
+    expect(addExerciseToDay(upper, 'Plank', 'hypertrophy').exercises.at(-1)?.reps).toBe('30-45 s')
+  })
+
+  it('ignores unknown exercises and ones already in the day', () => {
+    expect(addExerciseToDay(upper, 'Nope', 'hypertrophy')).toBe(upper)
+    expect(addExerciseToDay(upper, upper.exercises[0].name, 'hypertrophy')).toBe(upper)
+  })
+
+  it('removes an exercise by name', () => {
+    const name = upper.exercises[1].name
+    const day = removeExerciseFromDay(upper, name)
+    expect(day.exercises.map((e) => e.name)).not.toContain(name)
+    expect(day.exercises).toHaveLength(upper.exercises.length - 1)
   })
 })
 

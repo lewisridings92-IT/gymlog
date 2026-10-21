@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EQUIPMENT, MUSCLE_GROUPS } from './options'
 import { EXERCISES, exercisesFor, findExercise } from './exercises'
+import { MUSCLE_ORDER } from './generator/rules'
 
 describe('exercise library', () => {
   it('has about 100 exercises', () => {
@@ -15,6 +16,15 @@ describe('exercise library', () => {
     for (const e of EXERCISES) {
       expect(EQUIPMENT).toContain(e.equipment)
       expect(MUSCLE_GROUPS).toContain(e.muscle_group)
+    }
+  })
+
+  it('only credits assisting muscles that the generator plans later', () => {
+    for (const e of EXERCISES) {
+      for (const m of e.assists) {
+        expect(e.compound, e.name).toBe(true)
+        expect(MUSCLE_ORDER.indexOf(m), `${e.name} → ${m}`).toBeGreaterThan(MUSCLE_ORDER.indexOf(e.muscle_group))
+      }
     }
   })
 

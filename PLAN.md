@@ -68,11 +68,13 @@ The app is only for the user, on their **iPhone**. There are no accounts and no 
 ## Plan generator (rules only, runs on the phone)
 
 - **Inputs:** profile (days per week, session length, equipment, goals, experience), anchor lifts, and when regenerating, the last 6 workout logs.
-- **Split:** full body for 2–3 days, upper/lower for 4, push/pull/legs or a hybrid for 5–6, push/pull/legs plus weak points for 7.
-- **Weekly sets per muscle** by experience level, spread across the days that train that muscle.
-- **Reps, RIR and rest by goal**, in three tiers: the first two compound lifts of the day (main lifts), other compound lifts (secondary) and isolation lifts. E.g. strength main lifts 3–5 reps, RIR 1–2, rest 3–4 min. Rules are in `src/lib/generator/rules.ts`.
-- **Exercises:** anchor lifts first, then the library filtered by equipment, with compound lifts placed first in each day.
-- **Session fit:** estimate the time per set plus rest, then trim accessories until the day fits the session length.
+- **Split:** full body for 2–3 days, upper/lower for 4, upper/lower + push/pull/legs for 5 (in that order), push/pull/legs for 6, push/pull/legs plus weak points for 7. Every big muscle is trained at least twice a week (Schoenfeld et al. 2016).
+- **Heavy and volume days:** each day is `heavy` or `volume`. Heavy days use the goal's low-rep main-lift prescription and open each muscle with the main anchor. Volume days use higher reps on compound lifts and a different exercise for each muscle (daily undulating periodisation; Kassiano et al. 2022 on exercise variation). Strength and power blocks keep the main anchor on both days.
+- **Movement patterns:** every library exercise has a `pattern` (e.g. `hinge`, `leg_curl`, `vertical_pull`, `rear_delt`). Day templates ask for patterns so a week covers vertical and horizontal pulls, hinges and leg curls (Maeo et al. 2021), squats and knee extensions, side and rear delts, and overhead triceps work (Maeo et al. 2023).
+- **Weekly sets per muscle** by experience level (10–20, Schoenfeld et al. 2017; Pelland et al. 2024), planned one muscle at a time across the week. Compound lifts give half-set credit to the muscles they `assist` (e.g. presses → triceps, rows → biceps, squats → glutes), which lowers those muscles' direct sets by at most half. At most 8 sets per muscle per session.
+- **Reps, RIR and rest by goal**, in four tiers: main lifts (first two compounds on a heavy day), secondary compounds, volume-day compounds and isolation lifts. E.g. strength main lifts 3–5 reps, RIR 1–2, rest 3–4 min. Rules are in `src/lib/generator/rules.ts`.
+- **Exercises:** anchor lifts first, then the library filtered by equipment, preferring the requested pattern, then exercises not yet used for that muscle this week, then (on volume days) non-barbell options. Compound lifts go first in each day.
+- **Session fit:** estimate the time per set plus rest, then trim accessories until the day fits the session length. A muscle's first exercise and key patterns are dropped last.
 - **Regenerate:** if reps beat the target, add load (suggested increase), and swap out exercises that have stalled.
 - Same inputs always give the same plan. Unit tests use sample profiles (2 days/30 min, 6 days/120 min, bodyweight only, and so on).
 

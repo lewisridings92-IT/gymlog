@@ -1,18 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, Clock, RefreshCw } from 'lucide-react'
+import { Check, ChevronDown, Clock, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { ExercisePicker } from '@/components/ExercisePicker'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { generateAndSavePlan, getActivePlan } from '@/db/plans'
-import type { PlanDay } from '@/db/types'
+import { addPlanExercise, generateAndSavePlan, getActivePlan, removePlanExercise } from '@/db/plans'
+import { getProfile } from '@/db/profile'
+import type { Equipment, PlanDay } from '@/db/types'
 import { estimateDayMinutes } from '@/lib/generator/generate'
 import { cn } from '@/lib/utils'
 
 export function Plan() {
   const plan = useLiveQuery(getActivePlan, [])
+  const profile = useLiveQuery(getProfile, [])
   const [open, setOpen] = useState<number | null>(0)
   const [busy, setBusy] = useState(false)
 
@@ -63,7 +66,15 @@ export function Plan() {
 
       <div className="space-y-2">
         {plan.days.map((day, i) => (
-          <DayCard key={day.day_name} day={day} index={i} open={open === i} onToggle={() => setOpen(open === i ? null : i)} />
+          <DayCard
+            key={day.day_name}
+            planId={plan.id!}
+            equipment={profile?.equipment ?? []}
+            day={day}
+            index={i}
+            open={open === i}
+            onToggle={() => setOpen(open === i ? null : i)}
+          />
         ))}
       </div>
     </>
@@ -71,8 +82,29 @@ export function Plan() {
 }
 
 function DayCard({
-  day, index, open, onToggle,
-}: { day: PlanDay; index: number; open: boolean; onToggle: () => void }) {
+  planId, equipment, day, index, open, onToggle,
+}: {
+  planId: number
+  equipment: Equipment[]
+  day: PlanDay
+  index: number
+  open: boolean
+  onToggle: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const names = day.exercises.map((e) => e.name)
+
+  function stopEditing() {
+    setEditing(false)
+    setPicking(false)
+  }
+
+  async function add(name: string) {
+    await addPlanExercise(planId, index, name)
+    setPicking(false)
+  }
+
   return (
     <section className="rounded-xl border border-border bg-card">
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-3 px-4 py-3 text-left">
@@ -90,24 +122,63 @@ function DayCard({
 
       {open && (
         <div className="border-t border-border">
+          <div className="flex items-center justify-between gap-3 px-4 pt-3">
+            <span className="text-xs text-muted-foreground">
+              {editing ? 'Changes save straight away. Regenerating the plan replaces them.' : ''}
+            </span>
+            <Button variant={editing ? 'secondary' : 'ghost'} size="sm" onClick={editing ? stopEditing : () => setEditing(true)}>
+              {editing ? <Check /> : <Pencil />}
+              {editing ? 'Done' : 'Edit'}
+            </Button>
+          </div>
           <ol className="divide-y divide-border">
             {day.exercises.map((ex) => (
-              <li key={ex.name} className="px-4 py-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="font-medium">{ex.name}</span>
-                  <span className="shrink-0 text-sm tabular-nums">
-                    {ex.sets} × {ex.reps}
-                  </span>
+              <li key={ex.name} className="flex items-center gap-2 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-medium">{ex.name}</span>
+                    <span className="shrink-0 text-sm tabular-nums">
+                      {ex.sets} × {ex.reps}
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {ex.muscle_group} · RIR {ex.rir} · Rest {ex.rest}
+                  </div>
+                  {ex.notes && <p className="mt-1 text-xs text-muted-foreground italic">{ex.notes}</p>}
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {ex.muscle_group} · RIR {ex.rir} · Rest {ex.rest}
-                </div>
-                {ex.notes && <p className="mt-1 text-xs text-muted-foreground italic">{ex.notes}</p>}
+                {/* A day keeps at least one exercise. */}
+                {editing && day.exercises.length > 1 && (
+                  <Button
+                    variant="destructive"
+                    size="icon-sm"
+                    aria-label={`Remove ${ex.name}`}
+                    onClick={() => removePlanExercise(planId, index, ex.name)}
+                  >
+                    <Trash2 />
+                  </Button>
+                )}
               </li>
             ))}
           </ol>
+          {editing && !picking && (
+            <div className="px-3 pt-1">
+              <Button variant="outline" className="w-full" onClick={() => setPicking(true)}>
+                <Plus />
+                Add exercise
+              </Button>
+            </div>
+          )}
+          {editing && picking && (
+            <ExercisePicker
+              equipment={equipment}
+              exclude={names}
+              initialMuscle={day.exercises[0]?.muscle_group ?? 'Chest'}
+              onPick={add}
+              onClose={() => setPicking(false)}
+            />
+          )}
           <div className="p-3">
-            <Button className="w-full" render={<Link to={`/workout/${index}`} />}>
+            <Button className="w-full" nativeButton={false} render={<Link to={`/workout/${index}`} />}>
               Start this session
             </Button>
           </div>

@@ -95,7 +95,7 @@ export function Workout() {
           <p className="text-sm text-muted-foreground">{finished.log.day_name}</p>
         </header>
         <SessionSummary log={finished.log} records={finished.records} />
-        <Button size="lg" className="mt-6 w-full" render={<Link to="/" replace />}>
+        <Button size="lg" className="mt-6 w-full" nativeButton={false} render={<Link to="/" replace />}>
           Done
         </Button>
       </>

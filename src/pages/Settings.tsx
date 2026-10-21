@@ -33,10 +33,10 @@ export function Settings() {
             <CardDescription>Days, session length, equipment, goals and experience.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
-            <Button variant="outline" className="w-full" render={<Link to="/onboarding" />}>
+            <Button variant="outline" className="w-full" nativeButton={false} render={<Link to="/onboarding" />}>
               Edit profile
             </Button>
-            <Button variant="outline" className="w-full" render={<Link to="/anchors" />}>
+            <Button variant="outline" className="w-full" nativeButton={false} render={<Link to="/anchors" />}>
               Edit anchor lifts
             </Button>
             <Button

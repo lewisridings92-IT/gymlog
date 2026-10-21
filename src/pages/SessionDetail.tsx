@@ -18,7 +18,7 @@ export function SessionDetail() {
 
   return (
     <>
-      <Button variant="ghost" size="sm" className="-ml-2 mb-2" render={<Link to="/history" />}>
+      <Button variant="ghost" size="sm" className="-ml-2 mb-2" nativeButton={false} render={<Link to="/history" />}>
         <ChevronLeft /> History
       </Button>
       <header className="mb-4">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isDuplicate, mapAppleType, parseCalories, parseDate, parseDistance, parseDuration, parseShortcutJson, parseWorkoutElement,
+  appleTypeLabel, isDuplicate, mapAppleType, parseCalories, parseDate, parseDistance, parseDuration, parseWorkoutElement,
   prepareImport, WorkoutScanner,
 } from './healthImport'
 
@@ -18,6 +18,11 @@ describe('workout types', () => {
     expect(mapAppleType('HKWorkoutActivityTypeTraditionalStrengthTraining')).toBe('strength')
     expect(mapAppleType('Functional Strength Training')).toBe('strength')
     expect(mapAppleType('HKWorkoutActivityTypeYoga')).toBe('other')
+  })
+
+  it('turns Apple names into readable labels', () => {
+    expect(appleTypeLabel('HKWorkoutActivityTypeTraditionalStrengthTraining')).toBe('Traditional Strength Training')
+    expect(appleTypeLabel('Outdoor Run')).toBe('Outdoor Run')
   })
 })
 
@@ -53,47 +58,6 @@ describe('values with units', () => {
     expect(parseDate('2026-12-14T07:30:00Z')).toBe('2026-12-14T07:30:00.000Z')
     expect(parseDate('14 Dec 2026 at 07:30')).toBe(new Date(2026, 11, 14, 7, 30).toISOString())
     expect(parseDate('nonsense')).toBeNull()
-  })
-})
-
-describe('from the Shortcut', () => {
-  it('reads the copied list, skipping entries it cannot use', () => {
-    const text = `[
-      {"type":"Outdoor Run","start":"2026-12-14T07:30:00Z","duration_min":"32.5 min","distance":"5.1 km","calories":"350 kcal","avg_hr":"152"},
-      {"type":"Traditional Strength Training","start":"2026-12-13T18:00:00Z","duration_min":"60 min"},
-      {"type":"Indoor Cycle","start":"2026-12-12T07:00:00Z","duration_min":"","distance":""},
-    ]`
-    const result = parseShortcutJson(text)
-    expect('error' in result).toBe(false)
-    if ('error' in result) return
-    expect(result.skipped).toBe(1)
-    expect(result.workouts[0]).toEqual({
-      start: '2026-12-14T07:30:00.000Z', activity: 'run', duration_sec: 1950, distance_m: 5100, calories: 350, avg_hr: 152,
-      appleType: 'Outdoor Run', strength: false,
-    })
-    expect(result.workouts[1]).toMatchObject({ strength: true, duration_sec: 3600 })
-  })
-
-  it('accepts objects joined without brackets, and { workouts: [...] }', () => {
-    const joined = parseShortcutJson('{"type":"Rower","start":"2026-12-14T07:00:00Z","duration_min":20},{"type":"Walk","start":"2026-12-14T12:00:00Z","duration_min":30}')
-    expect('workouts' in joined && joined.workouts.map((w) => w.activity)).toEqual(['row', 'walk'])
-    const wrapped = parseShortcutJson('{"workouts":[{"type":"Hiit","start":"2026-12-14T07:00:00Z","duration_min":15}]}')
-    expect('workouts' in wrapped && wrapped.workouts[0].activity).toBe('hiit')
-  })
-
-  it('reads one object per line with trailing commas, as the Shortcut copies them', () => {
-    const copied = [
-      '{"type":"Outdoor Run","start":"2026-12-14T07:30:00Z","duration_min":"30 min"},',
-      '{"type":"Rower","start":"2026-12-13T07:30:00Z","duration_min":"20 min"},',
-      '',
-    ].join('\n')
-    const result = parseShortcutJson(copied)
-    expect('workouts' in result && result.workouts.map((w) => w.activity)).toEqual(['run', 'row'])
-  })
-
-  it('explains when the clipboard holds something else', () => {
-    expect(parseShortcutJson('hello')).toMatchObject({ error: expect.stringMatching(/Shortcut/) })
-    expect(parseShortcutJson('42')).toMatchObject({ error: expect.stringMatching(/No workouts/) })
   })
 })
 

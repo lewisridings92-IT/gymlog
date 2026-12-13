@@ -117,11 +117,10 @@ The app is only for the user, on their **iPhone**. There are no accounts and no 
 
 ## Apple Watch import (added 2026-12-14)
 
-- **Shortcut route:** an iOS Shortcut (Find Health Samples → Workouts, last 7 days → Repeat → Text JSON → Copy to Clipboard) copies one JSON object per workout; `#/cardio/import` reads the clipboard (or a paste box). It doesn't open a URL, because on iPhone that opens Safari with separate storage, not the home-screen app.
-- **Export route:** the Health app's export.zip (or export.xml) is unzipped in chunks with `fflate` and scanned for `<Workout>` elements (`WorkoutScanner`), so large exports don't need to fit in memory. Reads both the old attribute totals and newer `<WorkoutStatistics>` (distance, active energy, average heart rate).
-- **Parsing is forgiving** about units ("32.5 min", "5.1 km", "3.1 mi", "1464 kJ") and dates (ISO, Apple's "2026-12-14 07:30:00 +0000", Shortcuts' "14 Dec 2026 at 07:30") (`src/lib/healthImport.ts`).
-- **Review before saving:** Apple types are mapped to activities (editable). Duplicates (within 3 minutes of an existing session) are skipped, and strength workouts start unticked. Saved sessions get `source: { app: 'apple_health', type }`.
-- The Shortcut's exact output fields vary by iOS version; the import tolerates missing distance and energy.
+- **Route:** the Health app's export.zip (or export.xml) is unzipped in chunks with `fflate` and scanned for `<Workout>` elements (`WorkoutScanner`), so large exports don't need to fit in memory. Reads both the old attribute totals and newer `<WorkoutStatistics>` (distance, active energy, average heart rate).
+- **No Shortcut route:** iOS Shortcuts can start, end and log workouts but has no action to read past workouts (checked on the user's iPhone, 2026-12-14), so a first version that pasted Shortcut output was removed. A third-party exporter app would be the only quicker route; not built.
+- **Parsing is forgiving** about units and dates (`src/lib/healthImport.ts`).
+- **Review before saving:** Apple types are mapped to activities (editable). Duplicates (within 3 minutes of an existing session) are skipped, so repeat exports only add new workouts; strength workouts start unticked. Saved sessions get `source: { app: 'apple_health', type }`.
 
 ## Build phases
 

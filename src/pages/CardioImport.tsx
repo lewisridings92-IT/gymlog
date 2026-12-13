@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, ClipboardPaste, FileUp, Watch } from 'lucide-react'
+import { FileUp, Watch } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ActivityIcon } from '@/components/ActivityIcon'
@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { completedCardio, importWorkouts } from '@/db/cardio'
 import type { CardioActivity } from '@/db/types'
 import { ACTIVITIES, ACTIVITY_ORDER, formatDistance } from '@/lib/cardio'
-import { type ImportedWorkout, isDuplicate, parseShortcutJson, prepareImport } from '@/lib/healthImport'
+import { appleTypeLabel, type ImportedWorkout, isDuplicate, prepareImport } from '@/lib/healthImport'
 import { formatClock } from '@/lib/time'
 import { showToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -22,44 +22,26 @@ interface Row {
   selected: boolean
 }
 
-// Brings Apple Watch workouts in from Apple Health: pasted from the iOS
-// Shortcut, or read from the Health app's export file.
+// Brings Apple Watch workouts in from Apple Health via the Health app's
+// export file. iOS Shortcuts can't read past workouts, so there's no quicker route.
 export function CardioImport() {
   const navigate = useNavigate()
   const existing = useLiveQuery(completedCardio, [])
   const [rows, setRows] = useState<Row[] | null>(null)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
-  const [pasting, setPasting] = useState(false)
-  const [pasted, setPasted] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
 
-  function review(workouts: ImportedWorkout[], skipped = 0) {
+  function review(workouts: ImportedWorkout[]) {
     const list = prepareImport(workouts).map((w) => {
       const duplicate = isDuplicate(w, existing ?? [])
       return { workout: w, duplicate, selected: !duplicate && !w.strength }
     })
     setRows(list)
-    const parts = [`Found ${list.length} ${list.length === 1 ? 'workout' : 'workouts'}.`]
-    if (skipped) parts.push(`${skipped} couldn't be read.`)
-    setMessage(list.length ? { text: parts.join(' ') } : { text: 'No workouts found.', error: true })
-  }
-
-  function readPasted(text: string) {
-    const result = parseShortcutJson(text)
-    if ('error' in result) return setMessage({ text: result.error, error: true })
-    review(result.workouts, result.skipped)
-  }
-
-  async function pasteFromClipboard() {
-    setMessage(null)
-    try {
-      readPasted(await navigator.clipboard.readText())
-    } catch {
-      // Clipboard access refused or unsupported: let the user paste by hand.
-      setPasting(true)
-      setMessage({ text: 'Your browser blocked reading the clipboard. Paste into the box below instead.' })
-    }
+    const fresh = list.filter((r) => !r.duplicate).length
+    setMessage(list.length
+      ? { text: `Found ${list.length} ${list.length === 1 ? 'workout' : 'workouts'}${fresh < list.length ? `, ${list.length - fresh} already in ApexForm` : ''}.` }
+      : { text: 'No workouts found in that export.', error: true })
   }
 
   async function readFile(file: File) {
@@ -90,7 +72,7 @@ export function CardioImport() {
 
   return (
     <>
-      <PageHeader title="Import from Apple Watch" subtitle="Bring in workouts from Apple Health. Everything stays on this phone." />
+      <PageHeader title="Import from Apple Watch" subtitle="Bring in the workouts your watch saved to Apple Health. Everything stays on this phone." />
 
       {message && (
         <p className={cn('mb-4 rounded-lg border px-3 py-2 text-sm', message.error ? 'border-destructive/50 text-destructive' : 'border-border text-muted-foreground')} role="status">
@@ -98,110 +80,43 @@ export function CardioImport() {
         </p>
       )}
 
-      <div className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Watch className="size-4" /> Recent workouts</CardTitle>
-            <CardDescription>
-              Run the <strong>Send workouts to ApexForm</strong> Shortcut, come back here, then tap Paste.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Button size="lg" className="w-full" disabled={!existing} onClick={pasteFromClipboard}>
-              <ClipboardPaste /> Paste workouts
-            </Button>
-            {pasting && (
-              <>
-                <textarea
-                  value={pasted}
-                  onChange={(e) => setPasted(e.target.value)}
-                  rows={4}
-                  aria-label="Workouts from the Shortcut"
-                  placeholder="Touch and hold here, then tap Paste"
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-base placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
-                />
-                <Button variant="outline" className="w-full" disabled={!pasted.trim()} onClick={() => readPasted(pasted)}>
-                  Read workouts
-                </Button>
-              </>
-            )}
-            {!pasting && (
-              <button type="button" className="text-sm text-muted-foreground underline-offset-2 hover:underline" onClick={() => setPasting(true)}>
-                Paste by hand instead
-              </button>
-            )}
-            <ShortcutSetup />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><FileUp className="size-4" /> Your workout history</CardTitle>
-            <CardDescription>
-              For everything you've recorded so far. In the <strong>Health</strong> app, tap your picture (top right), then{' '}
-              <strong>Export All Health Data</strong> and save the file to Files. Then choose it here.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".zip,.xml,application/zip,text/xml"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) void readFile(f)
-              }}
-            />
-            <Button variant="outline" size="lg" className="w-full" disabled={progress !== null || !existing} onClick={() => fileInput.current?.click()}>
-              <FileUp /> {progress === null ? 'Choose export file' : `Reading… ${Math.round(progress * 100)}%`}
-            </Button>
-            {progress !== null && (
-              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="h-full bg-primary transition-[width]" style={{ width: `${progress * 100}%` }} />
-              </div>
-            )}
-            <p className="text-xs text-muted-foreground">
-              The export can be large if you've had your watch a long time, and exporting and reading it can take a minute or two.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Watch className="size-4" /> From the Health app</CardTitle>
+          <CardDescription>Apple only lets the Health app share workouts as an export file, so it takes a few taps.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+            <li>Open the <strong className="text-foreground">Health</strong> app and tap your picture (top right).</li>
+            <li>Tap <strong className="text-foreground">Export All Health Data</strong>, then <strong className="text-foreground">Export</strong>. It can take a minute.</li>
+            <li>Choose <strong className="text-foreground">Save to Files</strong> and save <em>export.zip</em> somewhere you'll find it, e.g. Downloads.</li>
+            <li>Come back here, tap <strong className="text-foreground">Choose export file</strong> and pick it.</li>
+          </ol>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".zip,.xml,application/zip,text/xml"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void readFile(f)
+            }}
+          />
+          <Button size="lg" className="w-full" disabled={progress !== null || !existing} onClick={() => fileInput.current?.click()}>
+            <FileUp /> {progress === null ? 'Choose export file' : `Reading… ${Math.round(progress * 100)}%`}
+          </Button>
+          {progress !== null && (
+            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full bg-primary transition-[width]" style={{ width: `${progress * 100}%` }} />
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Do it again whenever you want to catch up, e.g. once a week. Workouts already in ApexForm are skipped. The file is read on this
+            phone and never uploaded; you can delete it from Files afterwards.
+          </p>
+        </CardContent>
+      </Card>
     </>
-  )
-}
-
-// One-off instructions for building the Shortcut in Apple's Shortcuts app.
-function ShortcutSetup() {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="rounded-lg border border-border">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium">
-        Set up the Shortcut (once)
-        <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
-      </button>
-      {open && (
-        <ol className="list-decimal space-y-2 border-t border-border px-3 py-3 pl-8 text-sm text-muted-foreground">
-          <li>Open the <strong className="text-foreground">Shortcuts</strong> app, tap <strong className="text-foreground">+</strong> and name it <em>Send workouts to ApexForm</em>.</li>
-          <li>
-            Add <strong className="text-foreground">Find Health Samples</strong>. Set the type to <strong className="text-foreground">Workouts</strong>, add the
-            filter <em>Start Date is in the last 7 days</em>, and sort by Start Date, latest first.
-          </li>
-          <li>Add <strong className="text-foreground">Repeat with Each</strong> (it repeats over the Health Samples).</li>
-          <li>
-            Inside the repeat, add a <strong className="text-foreground">Text</strong> action containing:
-            <code className="mt-1 block rounded bg-muted px-2 py-1.5 text-xs break-all text-foreground">
-              {'{"type":"Type","start":"Start Date","duration_min":"Duration","distance":"Distance","calories":"Energy"},'}
-            </code>
-            Replace each capitalised word with the <em>Repeat Item</em> variable: tap it and choose that detail (Type, Start Date and so on). For Start
-            Date, set the date format to <strong className="text-foreground">ISO 8601</strong>. If Distance or Energy isn't offered, delete that part.
-          </li>
-          <li>After <em>End Repeat</em>, add <strong className="text-foreground">Copy to Clipboard</strong> with <em>Repeat Results</em>.</li>
-          <li>Optional: add <strong className="text-foreground">Show Notification</strong> saying "Workouts copied. Open ApexForm and tap Paste."</li>
-          <li>Run it, open ApexForm from your home screen, and tap <strong className="text-foreground">Paste workouts</strong>. Workouts already in ApexForm are skipped, so it's fine to run it every few days.</li>
-        </ol>
-      )}
-    </div>
   )
 }
 
@@ -246,12 +161,12 @@ function Review({
                   checked={r.selected}
                   disabled={r.duplicate}
                   onChange={(e) => update(i, { selected: e.target.checked })}
-                  aria-label={`Import ${w.appleType} on ${new Date(w.start).toLocaleDateString('en-GB')}`}
+                  aria-label={`Import ${appleTypeLabel(w.appleType)} on ${new Date(w.start).toLocaleDateString('en-GB')}`}
                 />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 font-medium">
                     <ActivityIcon activity={w.activity} className="size-4 text-muted-foreground" />
-                    <span className="truncate">{w.appleType.replace(/^HKWorkoutActivityType/, '').replace(/([a-z])([A-Z])/g, '$1 $2')}</span>
+                    <span className="truncate">{appleTypeLabel(w.appleType)}</span>
                   </span>
                   <span className="block text-sm text-muted-foreground tabular-nums">
                     {new Date(w.start).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}

@@ -1,9 +1,9 @@
 import type { CardioActivity, CardioSession } from '@/db/types'
 
-// Bringing Apple Watch workouts in from Apple Health, without any network:
-// either JSON copied by an iOS Shortcut, or the Health app's full export
-// (a zip containing export.xml). Everything here is pure; reading the zip
-// lives in src/db/healthImport.ts.
+// Bringing Apple Watch workouts in from Apple Health, without any network, via
+// the Health app's export (a zip containing export.xml). iOS Shortcuts can't
+// read past workouts, so the export is the only built-in way. Everything here
+// is pure; reading the zip lives in src/lib/healthExportFile.ts.
 
 export interface ImportedWorkout {
   start: string // ISO date-time
@@ -12,7 +12,7 @@ export interface ImportedWorkout {
   distance_m?: number
   calories?: number
   avg_hr?: number
-  appleType: string // as Apple named it, e.g. "Outdoor Run" or "HKWorkoutActivityTypeRowing"
+  appleType: string // as Apple names it, e.g. "HKWorkoutActivityTypeRowing"
   strength: boolean // strength workouts are logged in ApexForm itself, so skipped by default
 }
 
@@ -34,9 +34,14 @@ export function mapAppleType(name: string): CardioActivity | 'strength' {
   return 'other'
 }
 
+// "HKWorkoutActivityTypeTraditionalStrengthTraining" → "Traditional Strength Training".
+export function appleTypeLabel(name: string): string {
+  return name.replace(/^HKWorkoutActivityType/, '').replace(/([a-z])([A-Z])/g, '$1 $2')
+}
+
 // ── Loose parsing of values with units ───────────────────────────────────────
-// Shortcuts gives values as text that can include units ("32.5 min",
-// "5.1 km", "350 kcal", "1:02:15"), so parsing is forgiving.
+// Values can come with units in different forms ("32.5 min", "5.1 km",
+// "350 kcal", "1:02:15"), so parsing is forgiving.
 
 function num(text: string): number | null {
   const m = text.replace(/,(?=\d{3}\b)/g, '').match(/-?\d+(\.\d+)?/)
@@ -86,7 +91,7 @@ export function parseCalories(value: unknown): number | null {
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 // Dates as ISO 8601, as Apple's export writes them ("2026-12-14 07:30:12 +0000"),
-// or as Shortcuts shows them by default ("14 Dec 2026 at 07:30").
+// or written out ("14 Dec 2026 at 07:30").
 export function parseDate(value: unknown): string | null {
   if (typeof value !== 'string' || !value.trim()) return null
   const t = value.trim()
@@ -102,59 +107,6 @@ export function parseDate(value: unknown): string | null {
   }
   const ms = Date.parse(t)
   return Number.isNaN(ms) ? null : new Date(ms).toISOString()
-}
-
-// ── From the Shortcut ────────────────────────────────────────────────────────
-
-const pick = (o: Record<string, unknown>, ...keys: string[]) => {
-  for (const k of keys) if (o[k] !== undefined && o[k] !== '') return o[k]
-  return undefined
-}
-
-function toWorkout(o: Record<string, unknown>): ImportedWorkout | null {
-  const appleType = String(pick(o, 'type', 'workout', 'activity', 'name') ?? '')
-  const start = parseDate(pick(o, 'start', 'startDate', 'start_date', 'date'))
-  const seconds = o.duration_sec !== undefined ? parseDuration(o.duration_sec, 's') : parseDuration(pick(o, 'duration_min', 'duration', 'minutes'), 'min')
-  if (!appleType || !start || !seconds) return null
-  const mapped = mapAppleType(appleType)
-  const distance = o.distance_m !== undefined ? parseDistance(o.distance_m, 'm') : parseDistance(pick(o, 'distance_km', 'distance'), 'km')
-  const calories = parseCalories(pick(o, 'calories', 'energy', 'active_energy', 'kcal'))
-  const hr = num(String(pick(o, 'avg_hr', 'heart_rate', 'heartRate') ?? ''))
-  return {
-    start,
-    activity: mapped === 'strength' ? 'other' : mapped,
-    duration_sec: seconds,
-    ...(distance && { distance_m: distance }),
-    ...(calories && { calories }),
-    ...(hr && hr > 0 && { avg_hr: Math.round(hr) }),
-    appleType,
-    strength: mapped === 'strength',
-  }
-}
-
-export interface ParseResult {
-  workouts: ImportedWorkout[]
-  skipped: number // entries that couldn't be read (no type, date or duration)
-}
-
-// Reads what the Shortcut copied: a JSON list of workouts (or { workouts: [...] }).
-// A trailing comma, as a Shortcut's "Combine Text" can leave, is allowed.
-export function parseShortcutJson(text: string): ParseResult | { error: string } {
-  const trimmed = text.trim()
-  // The Shortcut copies one object per line, each ending in a comma, with no
-  // surrounding brackets. Wrap those first, then drop any trailing commas.
-  const wrapped = trimmed.startsWith('{') && !/^\{\s*"workouts"/.test(trimmed) ? `[${trimmed}]` : trimmed
-  const cleaned = wrapped.replace(/,\s*([\]}])/g, '$1')
-  let raw: unknown
-  try {
-    raw = JSON.parse(cleaned)
-  } catch {
-    return { error: "That isn't workout data from the Shortcut. Run the Shortcut again, then tap Paste." }
-  }
-  const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray((raw as { workouts?: unknown }).workouts) ? (raw as { workouts: unknown[] }).workouts : null
-  if (!list) return { error: 'No workouts found in what was copied.' }
-  const workouts = list.flatMap((o) => (o && typeof o === 'object' ? [toWorkout(o as Record<string, unknown>)] : [null])).filter((w): w is ImportedWorkout => !!w)
-  return { workouts, skipped: list.length - workouts.length }
 }
 
 // ── From the Health app's export.xml ─────────────────────────────────────────

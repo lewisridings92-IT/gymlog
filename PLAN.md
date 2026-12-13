@@ -87,7 +87,7 @@ The app is only for the user, on their **iPhone**. There are no accounts and no 
 
 ## Renaming plans and days (added 2026-12-13)
 
-- Any plan and its days can be renamed from the Plan tab (pencil on the title; Day name in a day's Edit mode). Day names must be unique within a plan (max 30 characters; plan names max 60). Logic is in `src/lib/planNames.ts`.
+- Any plan and its days can be renamed from the Plan tab (pencil on the title; pencil beside each day on Home and the Plan tab). Day names must be unique within a plan (max 30 characters; plan names max 60). Logic is in `src/lib/planNames.ts`.
 - On generated plans, a rename stores the generator's name in `generated_name` (on the plan and on each renamed day). Regenerating puts the user's names back on days the generator names the same, skipping any that would clash. Not indexed, so no new Dexie version.
 
 ## Build phases

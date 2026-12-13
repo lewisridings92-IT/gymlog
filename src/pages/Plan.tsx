@@ -4,19 +4,20 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ExercisePicker } from '@/components/ExercisePicker'
+import { DayNameField, RenameDayButton } from '@/components/DayName'
 import { NameField } from '@/components/NameField'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, removePlanExercise, renameActivePlan, renamePlanDay,
+  addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, removePlanExercise, renameActivePlan,
 } from '@/db/plans'
 import { getProfile } from '@/db/profile'
 import type { Equipment, PlanDay } from '@/db/types'
 import { countLabel } from '@/lib/customPlan'
 import { estimateDayMinutes } from '@/lib/generator/generate'
-import { MAX_DAY_NAME, MAX_PLAN_NAME } from '@/lib/planNames'
+import { MAX_PLAN_NAME } from '@/lib/planNames'
 import { cn } from '@/lib/utils'
 
 export function Plan() {
@@ -166,6 +167,7 @@ function DayCard({
 }) {
   const [editing, setEditing] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const names = day.exercises.map((e) => e.name)
 
   function stopEditing() {
@@ -180,18 +182,25 @@ function DayCard({
 
   return (
     <section className="rounded-xl border border-border bg-card">
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-        <span className="flex-1">
-          <span className="block font-medium">{day.day_name}</span>
-          <span className="block text-sm text-muted-foreground">
-            {day.focus} · {countLabel(day.exercises.length, 'exercise')}
-          </span>
-        </span>
-        <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-          <Clock className="size-3.5" />~{estimateDayMinutes(day)} min
-        </span>
-        <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
-      </button>
+      {renaming ? (
+        <DayNameField planId={planId} index={index} name={day.day_name} onDone={() => setRenaming(false)} className="px-4 py-3" />
+      ) : (
+        <div className="flex items-center">
+          <RenameDayButton name={day.day_name} onClick={() => setRenaming(true)} className="ml-2" />
+          <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 pl-1 text-left">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{day.day_name}</span>
+              <span className="block text-sm text-muted-foreground">
+                {day.focus} · {countLabel(day.exercises.length, 'exercise')}
+              </span>
+            </span>
+            <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+              <Clock className="size-3.5" />~{estimateDayMinutes(day)} min
+            </span>
+            <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
+          </button>
+        </div>
+      )}
 
       {open && (
         <div className="border-t border-border">
@@ -206,15 +215,6 @@ function DayCard({
               {editing ? 'Done' : 'Edit'}
             </Button>
           </div>
-          {editing && (
-            <NameField
-              className="px-4 pt-3"
-              label="Day name"
-              value={day.day_name}
-              maxLength={MAX_DAY_NAME}
-              onSave={(name) => renamePlanDay(planId, index, name)}
-            />
-          )}
           <ol className="divide-y divide-border">
             {day.exercises.map((ex) => (
               <li key={ex.name} className="flex items-center gap-2 px-4 py-3">

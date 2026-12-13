@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Clock, Play, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { DayNameField, RenameDayButton } from '@/components/DayName'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -101,14 +102,15 @@ export function Dashboard() {
           <h2 className="mb-2 text-sm font-medium text-muted-foreground">{plan.name}</h2>
           <div className="space-y-2">
             {plan.days.map((day, i) => (
+              // By position, so renaming a day doesn't lose the field.
+              <DayRow key={i} planId={plan.id!} index={i} name={day.day_name}>
               <Link
-                key={day.day_name}
                 to={`/workout/${i}`}
                 aria-label={`Start ${day.day_name}`}
-                className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3"
+                className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 pl-1"
               >
-                <span className="flex-1">
-                  <span className="block font-medium">{day.day_name}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{day.day_name}</span>
                   <span className="block text-sm text-muted-foreground">
                     {day.exercises.slice(0, 3).map((e) => e.name).join(', ')}
                     {day.exercises.length > 3 && ` +${day.exercises.length - 3}`}
@@ -121,6 +123,7 @@ export function Dashboard() {
                   <Play className="size-3" /> Start
                 </span>
               </Link>
+              </DayRow>
             ))}
           </div>
         </section>
@@ -136,6 +139,23 @@ export function Dashboard() {
         </section>
       )}
     </>
+  )
+}
+
+// A day card on Home: a pencil to rename the day, then the link that starts it.
+function DayRow({ planId, index, name, children }: { planId: number; index: number; name: string; children: React.ReactNode }) {
+  const [renaming, setRenaming] = useState(false)
+  return (
+    <div className="flex items-center rounded-xl border border-border bg-card">
+      {renaming ? (
+        <DayNameField planId={planId} index={index} name={name} onDone={() => setRenaming(false)} className="flex-1 px-4 py-3" />
+      ) : (
+        <>
+          <RenameDayButton name={name} onClick={() => setRenaming(true)} className="ml-2" />
+          {children}
+        </>
+      )}
+    </div>
   )
 }
 

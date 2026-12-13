@@ -86,7 +86,7 @@ The **Plan** tab shows your current training block: one card per training day wi
 You can rename any plan, generated or your own, at any time:
 
 - **Plan name:** tap the **pencil** next to the plan's name on the Plan tab, type the new name and press **Return** (or tap away).
-- **Day names**, e.g. *Upper*, *Lower*, *Push*: open a day, tap **Edit**, and change **Day name** at the top. It saves when you press Return or tap away. Each day needs its own name.
+- **Day names**, e.g. *Upper*, *Lower*, *Push*: tap the **pencil** to the left of any day, on **Home** or the **Plan** tab. Type the new name and press **Return** (or tap away). **Escape** cancels. Each day needs its own name.
 
 Names you give a generated plan are **kept when it's regenerated** (including after editing your profile), as long as the new plan still has the matching day. Past sessions in History keep the name they were logged under.
 

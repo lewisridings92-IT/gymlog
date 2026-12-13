@@ -78,6 +78,13 @@ The app is only for the user, on their **iPhone**. There are no accounts and no 
 - **Regenerate:** if reps beat the target, add load (suggested increase), and swap out exercises that have stalled.
 - Same inputs always give the same plan. Unit tests use sample profiles (2 days/30 min, 6 days/120 min, bodyweight only, and so on).
 
+## Custom plans (added 2026-12-13)
+
+- The user can build their own plan instead of, or as well as, generating one: after onboarding (`#/start` offers "Build it for me" or "Create my own"), and any time from the Plan tab, Settings, or the empty-plan cards.
+- Builder at `#/plan/build` (blank) or `#/plan/build?from=active` (edit the active custom plan, or customise a generated one into a new custom plan). Exercises come from the library only; sets (1–10), reps, RIR and rest are the user's. Rules and validation are in `src/lib/customPlan.ts`.
+- Plans have `source: 'generated' | 'custom'` (missing = generated; not indexed, so no new Dexie version). Custom plans are never replaced automatically: profile edits only rebuild generated plans, and generating over a custom plan needs a second tap.
+- The unsaved draft is kept in the `planDraft` setting so it survives the app closing; it is not included in backups.
+
 ## Build phases
 
 1. **Setup:** Vite project, git, Tailwind/shadcn, dark theme, Dexie database, PWA setup.

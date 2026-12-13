@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_PROFILE } from '@/lib/options'
 import { replaceAnchors } from './anchors'
 import { db } from './db'
-import { addPlanExercise, generateAndSavePlan, getActivePlan, recentLogs, removePlanExercise } from './plans'
+import {
+  addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, recentLogs, refreshGeneratedPlan, removePlanExercise,
+  saveCustomPlan,
+} from './plans'
 import { saveProfile } from './profile'
 
 beforeEach(async () => {
@@ -37,6 +40,76 @@ describe('plans', () => {
 
     await removePlanExercise(plan.id!, 1, 'Cable Curl')
     expect(await names(1)).toEqual(plan.days[1].exercises.map((e) => e.name))
+  })
+
+  describe('custom plans', () => {
+    const draft = () => ({
+      name: 'My split',
+      days: [{
+        day_name: 'Legs', focus: '',
+        exercises: [{ name: 'Hack Squat', muscle_group: 'Quads' as const, sets: 4, reps: '6-8', rir: '1', rest: '3 min' }],
+      }],
+    })
+
+    it('saves a custom plan as the active plan and archives the generated one', async () => {
+      await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+      const generated = await generateAndSavePlan()
+      const id = await saveCustomPlan(draft())
+
+      const active = await getActivePlan()
+      expect(active?.id).toBe(id)
+      expect(isCustomPlan(active)).toBe(true)
+      expect(active?.days[0]).toMatchObject({ day_name: 'Legs', focus: 'Quads' })
+      expect((await db.plans.get(generated.id!))?.status).toBe('archived')
+    })
+
+    it('updates the active custom plan in place when editing it', async () => {
+      const id = await saveCustomPlan(draft())
+      const created = (await db.plans.get(id))!.created_at
+      const edited = draft()
+      edited.name = 'Renamed'
+      edited.days[0].exercises[0].sets = 5
+
+      expect(await saveCustomPlan(edited, id)).toBe(id)
+      expect(await db.plans.count()).toBe(1)
+      expect(await db.plans.get(id)).toMatchObject({ name: 'Renamed', created_at: created })
+      expect((await db.plans.get(id))!.days[0].exercises[0].sets).toBe(5)
+    })
+
+    it('saves a customised generated plan as a new plan', async () => {
+      await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+      const generated = await generateAndSavePlan()
+      const id = await saveCustomPlan(draft(), generated.id)
+      expect(id).not.toBe(generated.id)
+      expect((await db.plans.get(generated.id!))).toMatchObject({ status: 'archived', source: 'generated' })
+    })
+
+    it('adds exercises to the end of a custom day', async () => {
+      const id = await saveCustomPlan(draft())
+      await addPlanExercise(id, 0, 'Leg Extension')
+      // A generated plan would put this compound lift before the isolation lift.
+      await addPlanExercise(id, 0, 'Back Squat')
+      expect((await getActivePlan())!.days[0].exercises.map((e) => e.name)).toEqual(['Hack Squat', 'Leg Extension', 'Back Squat'])
+    })
+
+    it('refuses an invalid plan', async () => {
+      await expect(saveCustomPlan({ name: 'Empty', days: [] })).rejects.toThrow(/at least one day/)
+      expect(await db.plans.count()).toBe(0)
+    })
+
+    it('leaves a custom plan alone when the profile changes', async () => {
+      await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+      const id = await saveCustomPlan(draft())
+      await refreshGeneratedPlan()
+      expect((await getActivePlan())?.id).toBe(id)
+    })
+
+    it('rebuilds a generated plan when the profile changes', async () => {
+      await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+      const first = await generateAndSavePlan()
+      await refreshGeneratedPlan()
+      expect((await getActivePlan())?.id).not.toBe(first.id)
+    })
   })
 
   it('returns recent completed logs, newest first', async () => {

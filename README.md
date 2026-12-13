@@ -47,7 +47,16 @@ A personal strength-training planner and workout log for iPhone. It builds a tra
 | Goals | Maximal strength, hypertrophy, power, body recomposition or general fitness. You can pick more than one; the first is your main goal |
 | Experience | Intermediate (2–4 years), advanced (5+ years) or elite |
 
-### 2. Anchor lifts
+### 2. Choose how to plan
+
+After your profile, pick one:
+
+- **Build it for me:** choose your anchor lifts (below) and the app builds an evidence-based plan.
+- **Create my own:** build the plan yourself (see [Creating your own plan](#creating-your-own-plan)).
+
+You can switch at any time from the **Plan** tab.
+
+### 3. Anchor lifts
 
 Anchor lifts are the exercises you know work for you. Your plan is built around them.
 
@@ -78,6 +87,19 @@ A new plan is built automatically when you save anchor lifts or edit your profil
 
 - **Load suggestions:** if you hit the top of the rep range, the plan suggests more weight, e.g. "Try 105 kg".
 - **Stalled lifts:** if a lift hasn't improved in 3 sessions, it's swapped for another exercise. If it's your starred anchor, it stays, with a note suggesting a lighter week.
+
+### Creating your own plan
+
+Open it from **Plan → Create a new plan from scratch**, **Settings → Create my own plan**, or during setup. To change a generated plan instead of starting blank, use **Plan → Customise this plan**.
+
+- **Plan name:** anything you like.
+- **Days:** starts with one day per training day in your profile. Use **Add day** (up to 7), and **Move up**, **Move down** or **Remove day** inside each day. Give each day a name, e.g. *Push*. The focus line is optional; if you leave it blank, it's filled in from the muscles you train, e.g. *Chest, Shoulders & Triceps*.
+- **Exercises:** tap **Add exercise** to pick from the library, by muscle group or by searching. New exercises get suggested sets, reps, RIR and rest for your goal. Change any of them, reorder with the arrows, or remove with the bin.
+- Tap **Save plan**. It becomes your current plan. Your old plan is kept in your backups but no longer shown.
+
+Unsaved changes are kept if you leave the app mid-build. Next time you open the builder you'll see **Your unsaved changes were restored**, with a **Start over** button.
+
+**Your own plan is never replaced automatically.** Editing your profile leaves it alone. Use **Edit plan** on the Plan tab to change it. Generating a plan (from the Plan tab, Settings, or by saving anchor lifts) replaces it, but only after you tap a second time to confirm.
 
 ---
 
@@ -166,7 +188,7 @@ Damaged files, files from other apps, and backups from a newer version of the ap
 |---|---|
 | **Backup** | Export a backup, restore from one, and see when you last backed up |
 | **Device storage** | Shows whether the app was opened from the home screen and whether its data is protected from being cleared. Both should say **Yes** |
-| **Training profile** | **Edit profile** (rebuilds your plan), **Edit anchor lifts**, **Regenerate plan from recent sessions** |
+| **Training profile** | **Edit profile** (rebuilds a generated plan; your own plan is kept), **Edit anchor lifts**, **Create my own plan**, **Regenerate plan from recent sessions** (shown as **Replace my plan with a generated one** when you're using your own plan) |
 | **Danger zone** | **Reset everything** permanently deletes all your data and returns to setup. It shows how many sessions would be lost and asks you to confirm. **Back up first.** |
 
 ---

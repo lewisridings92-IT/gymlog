@@ -5,7 +5,7 @@ import {
   EquipmentStep, ExperienceStep, GoalsStep, ScheduleStep,
 } from '@/components/ProfileSteps'
 import { Button } from '@/components/ui/button'
-import { generateAndSavePlan } from '@/db/plans'
+import { refreshGeneratedPlan } from '@/db/plans'
 import { getProfile, saveProfile, validateProfile } from '@/db/profile'
 import type { UserProfile } from '@/db/types'
 import { DEFAULT_PROFILE } from '@/lib/options'
@@ -46,9 +46,10 @@ export function Onboarding() {
     if (validateProfile(done)) return
     setSaving(true)
     await saveProfile(done)
-    // A changed profile means the current plan no longer fits it.
-    if (editing) await generateAndSavePlan()
-    navigate(editing ? '/settings' : '/anchors', { replace: true })
+    // A changed profile means a generated plan no longer fits it. A plan the
+    // user built themselves is kept.
+    if (editing) await refreshGeneratedPlan()
+    navigate(editing ? '/settings' : '/start', { replace: true })
   }
 
   return (

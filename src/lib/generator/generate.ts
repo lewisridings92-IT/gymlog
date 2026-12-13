@@ -105,6 +105,7 @@ export function generatePlan({ profile, anchors, logs = [], now = new Date() }: 
     summary: summarise(profile, split.name, goal, anchors, trimmedDays),
     status: 'active',
     created_at: now.toISOString(),
+    source: 'generated',
     days,
   }
 }
@@ -302,20 +303,19 @@ function unique<T>(items: T[]): T[] {
 
 export const ADDED_SETS = 3
 
-// Adds a library exercise to a plan day with the prescription the generator
-// would give it: compound lifts go after the day's other compound lifts,
-// isolation lifts go last. Returns the day unchanged if the name is unknown or
-// already in the day.
-export function addExerciseToDay(day: PlanDay, name: string, goal: Goal): PlanDay {
+// The prescription the generator would give a library exercise added to this
+// day: main-lift reps for the first compounds of a heavy day, volume reps on
+// volume days, isolation reps otherwise. Null if the name is unknown.
+export function prescribeExercise(day: PlanDay, name: string, goal: Goal): PlanExercise | null {
   const ex = findExercise(name)
-  if (!ex || day.exercises.some((e) => e.name === name)) return day
+  if (!ex) return null
   const rx = PRESCRIPTIONS[goal]
   const compounds = day.exercises.filter((e) => findExercise(e.name)?.compound).length
   const prescription = !ex.compound ? rx.isolation
     : day.kind === 'volume' ? rx.volume
     : compounds < MAIN_LIFTS_PER_DAY ? rx.compound
     : rx.secondary
-  const added: PlanExercise = {
+  return {
     name: ex.name,
     muscle_group: ex.muscle_group,
     sets: ADDED_SETS,
@@ -323,9 +323,19 @@ export function addExerciseToDay(day: PlanDay, name: string, goal: Goal): PlanDa
     rir: prescription.rir,
     rest: prescription.rest,
   }
+}
+
+// Adds a library exercise to a plan day with the prescription the generator
+// would give it: compound lifts go after the day's other compound lifts,
+// isolation lifts go last. Returns the day unchanged if the name is unknown or
+// already in the day.
+export function addExerciseToDay(day: PlanDay, name: string, goal: Goal): PlanDay {
+  const added = prescribeExercise(day, name, goal)
+  if (!added || day.exercises.some((e) => e.name === name)) return day
+  const compound = findExercise(name)!.compound
   // Compound lifts were placed first, so the first isolation lift marks the end of them.
   const firstIsolation = day.exercises.findIndex((e) => !findExercise(e.name)?.compound)
-  const at = ex.compound && firstIsolation !== -1 ? firstIsolation : day.exercises.length
+  const at = compound && firstIsolation !== -1 ? firstIsolation : day.exercises.length
   return { ...day, exercises: [...day.exercises.slice(0, at), added, ...day.exercises.slice(at)] }
 }
 

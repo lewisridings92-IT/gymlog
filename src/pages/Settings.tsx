@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { ConfirmButton } from '@/components/ConfirmButton'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,7 @@ import {
 } from '@/db/backup'
 import { db } from '@/db/db'
 import { addDemoHistory, removeDemoHistory } from '@/db/demo'
-import { generateAndSavePlan } from '@/db/plans'
+import { generateAndSavePlan, getActivePlan, isCustomPlan } from '@/db/plans'
 import { isInstalled, isStoragePersisted, requestPersistentStorage } from '@/db/storage'
 import { saveFile } from '@/lib/share'
 import { shortDate } from '@/lib/stats'
@@ -19,6 +20,13 @@ import { shortDate } from '@/lib/stats'
 export function Settings() {
   const navigate = useNavigate()
   const [regenerating, setRegenerating] = useState(false)
+  const custom = isCustomPlan(useLiveQuery(getActivePlan, []))
+
+  async function regenerate() {
+    setRegenerating(true)
+    await generateAndSavePlan().finally(() => setRegenerating(false))
+    navigate('/plan')
+  }
 
   return (
     <>
@@ -30,7 +38,10 @@ export function Settings() {
         <Card>
           <CardHeader>
             <CardTitle>Training profile</CardTitle>
-            <CardDescription>Days, session length, equipment, goals and experience.</CardDescription>
+            <CardDescription>
+              Days, session length, equipment, goals and experience.
+              {custom && ' You are using your own plan, so profile changes leave it as it is.'}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             <Button variant="outline" className="w-full" nativeButton={false} render={<Link to="/onboarding" />}>
@@ -39,18 +50,25 @@ export function Settings() {
             <Button variant="outline" className="w-full" nativeButton={false} render={<Link to="/anchors" />}>
               Edit anchor lifts
             </Button>
-            <Button
-              variant="outline"
-              className="w-full"
-              disabled={regenerating}
-              onClick={async () => {
-                setRegenerating(true)
-                await generateAndSavePlan().finally(() => setRegenerating(false))
-                navigate('/plan')
-              }}
-            >
-              Regenerate plan from recent sessions
+            <Button variant="outline" className="w-full" nativeButton={false} render={<Link to="/plan/build" />}>
+              Create my own plan
             </Button>
+            {/* Your own plan is only replaced after a second tap. */}
+            {custom ? (
+              <ConfirmButton
+                variant="outline"
+                className="w-full"
+                disabled={regenerating}
+                confirmLabel="Tap again to replace your plan"
+                onConfirm={regenerate}
+              >
+                Replace my plan with a generated one
+              </ConfirmButton>
+            ) : (
+              <Button variant="outline" className="w-full" disabled={regenerating} onClick={regenerate}>
+                Regenerate plan from recent sessions
+              </Button>
+            )}
           </CardContent>
         </Card>
 

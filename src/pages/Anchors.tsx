@@ -2,11 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { ConfirmButton } from '@/components/ConfirmButton'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { type AnchorSelection, getAnchors, replaceAnchors, toSelection } from '@/db/anchors'
-import { generateAndSavePlan, getActivePlan } from '@/db/plans'
+import { generateAndSavePlan, getActivePlan, isCustomPlan } from '@/db/plans'
 import { getProfile } from '@/db/profile'
 import type { MuscleGroup } from '@/db/types'
 import { type Exercise, exercisesFor } from '@/lib/exercises'
@@ -16,6 +17,7 @@ import { cn } from '@/lib/utils'
 export function Anchors() {
   const navigate = useNavigate()
   const profile = useLiveQuery(getProfile, [])
+  const custom = isCustomPlan(useLiveQuery(getActivePlan, []))
   const [selection, setSelection] = useState<AnchorSelection>()
   const [open, setOpen] = useState<MuscleGroup | null>('Chest')
   const [saving, setSaving] = useState(false)
@@ -69,9 +71,20 @@ export function Anchors() {
       </div>
 
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] mt-6 space-y-2 bg-background/95 py-3 backdrop-blur">
-        <Button size="lg" className="w-full" disabled={saving} onClick={save}>
-          Save {total} anchor {total === 1 ? 'lift' : 'lifts'}
-        </Button>
+        {custom ? (
+          <>
+            <p className="text-center text-xs text-muted-foreground">
+              Saving builds a generated plan, which replaces your own plan.
+            </p>
+            <ConfirmButton size="lg" className="w-full" disabled={saving} confirmLabel="Tap again to replace your plan" onConfirm={save}>
+              Save and generate a plan
+            </ConfirmButton>
+          </>
+        ) : (
+          <Button size="lg" className="w-full" disabled={saving} onClick={save}>
+            Save {total} anchor {total === 1 ? 'lift' : 'lifts'}
+          </Button>
+        )}
         <Button variant="ghost" className="w-full" disabled={saving} onClick={skip}>
           Skip for now
         </Button>

@@ -1,4 +1,5 @@
-import { addExerciseToDay, generatePlan, removeExerciseFromDay } from '@/lib/generator/generate'
+import { addExerciseToDay, generatePlan, prescribeExercise, removeExerciseFromDay } from '@/lib/generator/generate'
+import { buildCustomPlan, type CustomPlanDraft, validateDraft } from '@/lib/customPlan'
 import { getAnchors } from './anchors'
 import { db } from './db'
 import { getProfile } from './profile'
@@ -17,6 +18,34 @@ export async function saveNewPlan(plan: Omit<WorkoutPlan, 'id'>): Promise<number
     await db.plans.where('status').equals('active').modify({ status: 'archived' })
     return (await db.plans.add({ ...plan, status: 'active' }))!
   })
+}
+
+export function isCustomPlan(plan: Pick<WorkoutPlan, 'source'> | null | undefined): boolean {
+  return plan?.source === 'custom'
+}
+
+// Saves a plan the user built. Editing the active custom plan updates it in
+// place; anything else (a new plan, or a customised generated plan) becomes the
+// new active plan and the old one is archived.
+export async function saveCustomPlan(draft: CustomPlanDraft, editingId?: number): Promise<number> {
+  const error = validateDraft(draft)
+  if (error) throw new Error(error)
+  const plan = buildCustomPlan(draft)
+  return db.transaction('rw', db.plans, async () => {
+    const current = editingId === undefined ? undefined : await db.plans.get(editingId)
+    if (current?.status === 'active' && isCustomPlan(current)) {
+      const { created_at: _created, ...changes } = plan
+      await db.plans.update(editingId!, changes)
+      return editingId!
+    }
+    return saveNewPlan(plan)
+  })
+}
+
+// Profile edits rebuild a generated plan so it matches the new profile, but
+// leave a plan the user built alone.
+export async function refreshGeneratedPlan(): Promise<void> {
+  if (!isCustomPlan(await getActivePlan())) await generateAndSavePlan()
 }
 
 export async function recentLogs(limit = RECENT_LOGS): Promise<WorkoutLog[]> {
@@ -45,9 +74,16 @@ async function updateDay(planId: number, dayIndex: number, change: (day: PlanDay
   })
 }
 
+// Generated plans keep compound lifts first; the user's own plans keep their
+// order, so the exercise goes at the end.
 export async function addPlanExercise(planId: number, dayIndex: number, name: string): Promise<void> {
   const goal = (await getProfile())?.goals[0] ?? 'hypertrophy'
-  await updateDay(planId, dayIndex, (day) => addExerciseToDay(day, name, goal))
+  const custom = isCustomPlan(await db.plans.get(planId))
+  await updateDay(planId, dayIndex, (day) => {
+    if (!custom) return addExerciseToDay(day, name, goal)
+    const added = prescribeExercise(day, name, goal)
+    return added && !day.exercises.some((e) => e.name === name) ? { ...day, exercises: [...day.exercises, added] } : day
+  })
 }
 
 export async function removePlanExercise(planId: number, dayIndex: number, name: string): Promise<void> {

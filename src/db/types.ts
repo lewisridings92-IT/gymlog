@@ -57,6 +57,9 @@ export interface WorkoutPlan {
   summary: string
   status: 'active' | 'archived'
   created_at: string // ISO date-time
+  // 'custom' plans were built by the user and are never replaced automatically.
+  // Missing on plans made before custom plans existed (treated as generated).
+  source?: 'generated' | 'custom'
   days: PlanDay[]
 }
 

@@ -1,3 +1,4 @@
+import { PLAN_DRAFT_KEY } from '@/lib/customPlan'
 import { db, getSetting, setSetting } from './db'
 import type { AnchorExercise, Setting, UserProfile, WorkoutLog, WorkoutPlan } from './types'
 
@@ -5,7 +6,7 @@ import type { AnchorExercise, Setting, UserProfile, WorkoutLog, WorkoutPlan } fr
 const FORMAT = 1
 const LAST_BACKUP_KEY = 'lastBackupAt'
 // Short-lived state that should not be restored from a backup.
-const SKIP_SETTINGS = new Set(['restTimer'])
+const SKIP_SETTINGS = new Set(['restTimer', PLAN_DRAFT_KEY])
 
 export interface Backup {
   app: 'apexform'

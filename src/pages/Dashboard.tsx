@@ -76,9 +76,9 @@ export function Dashboard() {
         <Card>
           <CardHeader>
             <CardTitle>No plan yet</CardTitle>
-            <CardDescription>Build one from your profile and anchor lifts.</CardDescription>
+            <CardDescription>Generate one from your profile and anchor lifts, or build your own.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-2">
             <Button
               className="w-full"
               disabled={busy}
@@ -88,6 +88,9 @@ export function Dashboard() {
               }}
             >
               Generate plan
+            </Button>
+            <Button variant="outline" className="w-full" nativeButton={false} render={<Link to="/plan/build" />}>
+              Create my own plan
             </Button>
           </CardContent>
         </Card>

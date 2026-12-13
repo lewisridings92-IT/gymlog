@@ -4,7 +4,7 @@ import { replaceAnchors } from './anchors'
 import { db } from './db'
 import {
   addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, recentLogs, refreshGeneratedPlan, removePlanExercise,
-  saveCustomPlan,
+  renameActivePlan, renamePlanDay, saveCustomPlan,
 } from './plans'
 import { saveProfile } from './profile'
 
@@ -109,6 +109,41 @@ describe('plans', () => {
       const first = await generateAndSavePlan()
       await refreshGeneratedPlan()
       expect((await getActivePlan())?.id).not.toBe(first.id)
+    })
+  })
+
+  describe('renaming', () => {
+    it('renames a generated day and keeps the name when regenerating', async () => {
+      await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+      const plan = await generateAndSavePlan()
+      const original = plan.days[0].day_name
+      await renamePlanDay(plan.id!, 0, 'Upper')
+      await renameActivePlan(plan.id!, 'Winter block')
+
+      const regenerated = await generateAndSavePlan()
+      expect(regenerated.id).not.toBe(plan.id)
+      expect(regenerated.name).toBe('Winter block')
+      expect(regenerated.days[0]).toMatchObject({ day_name: 'Upper', generated_name: original })
+      expect(regenerated.days[1].day_name).toBe(plan.days[1].day_name)
+    })
+
+    it('refuses a duplicate or empty day name', async () => {
+      await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+      const plan = await generateAndSavePlan()
+      await expect(renamePlanDay(plan.id!, 0, plan.days[1].day_name)).rejects.toThrow(/already called/)
+      await expect(renamePlanDay(plan.id!, 0, ' ')).rejects.toThrow(/name/)
+      await expect(renameActivePlan(plan.id!, '')).rejects.toThrow(/name/)
+      expect((await getActivePlan())!.days[0].day_name).toBe(plan.days[0].day_name)
+    })
+
+    it('renames a day of a custom plan', async () => {
+      const id = await saveCustomPlan({
+        name: 'Mine',
+        days: [{ day_name: 'Push', focus: '', exercises: [{ name: 'Overhead Press', muscle_group: 'Shoulders', sets: 3, reps: '5', rir: '2', rest: '3 min' }] }],
+      })
+      await renamePlanDay(id, 0, 'Shoulders')
+      expect((await getActivePlan())!.days[0]).toMatchObject({ day_name: 'Shoulders' })
+      expect((await getActivePlan())!.days[0]).not.toHaveProperty('generated_name')
     })
   })
 

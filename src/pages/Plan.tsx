@@ -4,15 +4,19 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ExercisePicker } from '@/components/ExercisePicker'
+import { NameField } from '@/components/NameField'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, removePlanExercise } from '@/db/plans'
+import {
+  addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, removePlanExercise, renameActivePlan, renamePlanDay,
+} from '@/db/plans'
 import { getProfile } from '@/db/profile'
 import type { Equipment, PlanDay } from '@/db/types'
 import { countLabel } from '@/lib/customPlan'
 import { estimateDayMinutes } from '@/lib/generator/generate'
+import { MAX_DAY_NAME, MAX_PLAN_NAME } from '@/lib/planNames'
 import { cn } from '@/lib/utils'
 
 export function Plan() {
@@ -20,6 +24,7 @@ export function Plan() {
   const profile = useLiveQuery(getProfile, [])
   const [open, setOpen] = useState<number | null>(0)
   const [busy, setBusy] = useState(false)
+  const [renaming, setRenaming] = useState(false)
 
   async function regenerate() {
     setBusy(true)
@@ -60,9 +65,25 @@ export function Plan() {
   return (
     <>
       <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <Badge variant="secondary" className="mb-2">{plan.block_type}</Badge>
-          <h1 className="text-2xl font-semibold tracking-tight">{plan.name}</h1>
+          {renaming ? (
+            <NameField
+              label="Plan name"
+              value={plan.name}
+              maxLength={MAX_PLAN_NAME}
+              autoFocus
+              onSave={(name) => renameActivePlan(plan.id!, name)}
+              onDone={() => setRenaming(false)}
+            />
+          ) : (
+            <div className="flex items-start gap-1">
+              <h1 className="text-2xl font-semibold tracking-tight">{plan.name}</h1>
+              <Button variant="ghost" size="icon-sm" className="mt-0.5 shrink-0 text-muted-foreground" aria-label="Rename plan" onClick={() => setRenaming(true)}>
+                <Pencil />
+              </Button>
+            </div>
+          )}
         </div>
         {custom ? (
           <Button variant="outline" size="sm" nativeButton={false} render={<Link to="/plan/build?from=active" />}>
@@ -81,7 +102,8 @@ export function Plan() {
       <div className="space-y-2">
         {plan.days.map((day, i) => (
           <DayCard
-            key={day.day_name}
+            // By position, so renaming a day doesn't close it.
+            key={i}
             planId={plan.id!}
             equipment={profile?.equipment ?? []}
             day={day}
@@ -177,13 +199,22 @@ function DayCard({
             <span className="text-xs text-muted-foreground">
               {editing && (custom
                 ? 'Changes save straight away. Use Edit plan to change sets, reps and rest.'
-                : 'Changes save straight away. Regenerating the plan replaces them.')}
+                : 'Changes save straight away. Regenerating keeps your day names but replaces exercise changes.')}
             </span>
             <Button variant={editing ? 'secondary' : 'ghost'} size="sm" onClick={editing ? stopEditing : () => setEditing(true)}>
               {editing ? <Check /> : <Pencil />}
               {editing ? 'Done' : 'Edit'}
             </Button>
           </div>
+          {editing && (
+            <NameField
+              className="px-4 pt-3"
+              label="Day name"
+              value={day.day_name}
+              maxLength={MAX_DAY_NAME}
+              onSave={(name) => renamePlanDay(planId, index, name)}
+            />
+          )}
           <ol className="divide-y divide-border">
             {day.exercises.map((ex) => (
               <li key={ex.name} className="flex items-center gap-2 px-4 py-3">

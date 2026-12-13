@@ -1,5 +1,6 @@
 import { addExerciseToDay, generatePlan, prescribeExercise, removeExerciseFromDay } from '@/lib/generator/generate'
 import { buildCustomPlan, type CustomPlanDraft, validateDraft } from '@/lib/customPlan'
+import { carryOverNames, renameDay, renamePlan, validateDayName, validatePlanName } from '@/lib/planNames'
 import { getAnchors } from './anchors'
 import { db } from './db'
 import { getProfile } from './profile'
@@ -52,11 +53,14 @@ export async function recentLogs(limit = RECENT_LOGS): Promise<WorkoutLog[]> {
   return db.logs.orderBy('date').reverse().filter((l) => l.status === 'complete').limit(limit).toArray()
 }
 
-// Builds a plan from the saved profile, anchors and recent sessions.
+// Builds a plan from the saved profile, anchors and recent sessions. Names the
+// user gave the previous generated plan and its days are kept.
 export async function generateAndSavePlan(): Promise<WorkoutPlan> {
   const profile = await getProfile()
   if (!profile?.onboarding_complete) throw new Error('Finish onboarding first')
-  const plan = generatePlan({ profile, anchors: await getAnchors(), logs: await recentLogs() })
+  const previous = await getActivePlan()
+  const generated = generatePlan({ profile, anchors: await getAnchors(), logs: await recentLogs() })
+  const plan = isCustomPlan(previous) ? generated : carryOverNames(previous, generated)
   const id = await saveNewPlan(plan)
   return { ...plan, id }
 }
@@ -88,4 +92,26 @@ export async function addPlanExercise(planId: number, dayIndex: number, name: st
 
 export async function removePlanExercise(planId: number, dayIndex: number, name: string): Promise<void> {
   await updateDay(planId, dayIndex, (day) => removeExerciseFromDay(day, name))
+}
+
+// Renames a day of the active plan. Throws with a message if the name can't be used.
+export async function renamePlanDay(planId: number, dayIndex: number, name: string): Promise<void> {
+  await db.transaction('rw', db.plans, async () => {
+    const plan = await db.plans.get(planId)
+    if (!plan?.days[dayIndex]) throw new Error('Plan day not found')
+    const error = validateDayName(name, plan.days.filter((_, i) => i !== dayIndex).map((d) => d.day_name))
+    if (error) throw new Error(error)
+    const days = plan.days.map((d, i) => (i === dayIndex ? renameDay(d, name, !isCustomPlan(plan)) : d))
+    await db.plans.update(planId, { days })
+  })
+}
+
+export async function renameActivePlan(planId: number, name: string): Promise<void> {
+  const error = validatePlanName(name)
+  if (error) throw new Error(error)
+  await db.transaction('rw', db.plans, async () => {
+    const plan = await db.plans.get(planId)
+    if (!plan) throw new Error('Plan not found')
+    await db.plans.update(planId, renamePlan(plan, name, !isCustomPlan(plan)))
+  })
 }

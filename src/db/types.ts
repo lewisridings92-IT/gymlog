@@ -47,6 +47,9 @@ export interface PlanDay {
   // Heavy days use the low-rep main-lift prescription; volume days use higher reps.
   // Missing on plans made before heavy/volume days existed (treated as heavy).
   kind?: 'heavy' | 'volume'
+  // Set when the user renamed a day of a generated plan: the generator's name,
+  // so the rename can be carried over when the plan is regenerated.
+  generated_name?: string
   exercises: PlanExercise[]
 }
 
@@ -60,6 +63,8 @@ export interface WorkoutPlan {
   // 'custom' plans were built by the user and are never replaced automatically.
   // Missing on plans made before custom plans existed (treated as generated).
   source?: 'generated' | 'custom'
+  // As PlanDay.generated_name, for a renamed generated plan.
+  generated_name?: string
   days: PlanDay[]
 }
 

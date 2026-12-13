@@ -94,7 +94,8 @@ export function buildCustomPlan(draft: CustomPlanDraft, now = new Date()): Omit<
   const days = draft.days.map((d) => {
     const exercises = d.exercises.map((e) => ({ ...e, reps: e.reps.trim() }))
     // Custom days have no heavy/volume label; that only matters to the generator.
-    const { kind: _kind, ...rest } = d
+    // Nor do they need the generator's names for days that were renamed.
+    const { kind: _kind, generated_name: _generated, ...rest } = d
     return { ...rest, day_name: d.day_name.trim(), focus: d.focus.trim() || autoFocus(exercises), exercises }
   })
   const exercises = days.reduce((n, d) => n + d.exercises.length, 0)

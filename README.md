@@ -81,6 +81,15 @@ The **Plan** tab shows your current training block: one card per training day wi
   - **Isolation lifts:** higher reps and shorter rests.
 - **Session length:** if a day would run over your session length, the least important work is trimmed first: forearms, then calves and abs, then arms. Big compound lifts are kept until last.
 
+### Renaming your plan and days
+
+You can rename any plan, generated or your own, at any time:
+
+- **Plan name:** tap the **pencil** next to the plan's name on the Plan tab, type the new name and press **Return** (or tap away).
+- **Day names**, e.g. *Upper*, *Lower*, *Push*: open a day, tap **Edit**, and change **Day name** at the top. It saves when you press Return or tap away. Each day needs its own name.
+
+Names you give a generated plan are **kept when it's regenerated** (including after editing your profile), as long as the new plan still has the matching day. Past sessions in History keep the name they were logged under.
+
 ### Regenerating
 
 A new plan is built automatically when you save anchor lifts or edit your profile. You can also use **Settings → Regenerate plan from recent sessions**. It looks at your last 6 workouts:

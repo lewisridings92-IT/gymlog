@@ -16,13 +16,14 @@ A personal strength-training planner and workout log for iPhone. It builds a tra
 2. [First-time setup](#first-time-setup)
 3. [Your plan](#your-plan)
 4. [Logging a workout](#logging-a-workout)
-5. [History and progress](#history-and-progress)
-6. [Backing up your data](#backing-up-your-data)
-7. [Restoring a backup](#restoring-a-backup)
-8. [Settings](#settings)
-9. [Updates](#updates)
-10. [Troubleshooting](#troubleshooting)
-11. [For developers](#for-developers)
+5. [Cardio](#cardio)
+6. [History and progress](#history-and-progress)
+7. [Backing up your data](#backing-up-your-data)
+8. [Restoring a backup](#restoring-a-backup)
+9. [Settings](#settings)
+10. [Updates](#updates)
+11. [Troubleshooting](#troubleshooting)
+12. [For developers](#for-developers)
 
 ---
 
@@ -146,11 +147,36 @@ To throw a session away, tap **Discard session** at the bottom of the workout an
 
 ---
 
+## Cardio
+
+Tap **Log cardio** on Home (in the **Cardio this week** card). Pick an activity: running, cycling, rowing, walking, elliptical, stair climber, swimming, HIIT or other. Then choose how to record it:
+
+- **Log it:** for a session you've already done, e.g. read off the treadmill. Enter when, how long, and optionally distance, effort, average heart rate, calories and notes. Pace is worked out as you type: **min/km** for running and walking, **/500 m** for rowing, **/100 m** for swimming, **km/h** for cycling.
+- **Timer:** tap **Start** and go. Use **Pause** and **Resume**, then **Finish** to add the details. The clock keeps correct time if your phone locks or you leave the app; Home shows **… in progress** to get back to it.
+- **Intervals:** choose a preset (e.g. 8 × 30 s / 90 s, Tabata) or set your own work, rest and rounds. The screen counts down each phase and beeps when work and rest change. Turn your sound on, and tap the speaker to mute. The screen stays on while it runs.
+
+**Effort** is rated 1–10: 1–3 easy, 4–6 moderate, 7–10 hard. If you log a hard session within a day of a leg workout, or just before one, the app shows a tip: hard cardio close to leg day can hold back your lifts.
+
+### Weekly target
+
+The **Cardio this week** card on Home shows your minutes against a weekly target: **150 minutes** by default, the NHS/WHO guideline. **Hard minutes count double**, so 75 hard minutes also meets it. Change the target in **Settings → Weekly cardio**.
+
+### Cardio in your plan
+
+On the **Plan** tab:
+
+- **Cardio → Add a cardio target** sets a weekly goal, e.g. **2 × 30 min easy cycling** (or any cardio). Home shows how many you've done this week. A session counts if it's the right activity and at least 80% of the minutes.
+- **Finishers:** open a day, tap **Edit**, then **Add cardio finisher**, e.g. 10 min easy rowing after Upper A. It's shown during that workout, and when you finish, **Start rowing** opens the timer.
+
+Cardio never changes **Next up**, so a run doesn't skip your next strength day. Targets and finishers are kept when your plan is regenerated or customised.
+
+> A phone web app can't track GPS with the screen locked, or read Apple Health or Google Fit. For outdoor runs, record them on your watch or in Strava and type in the time and distance here.
+
 ## History and progress
 
 ### Sessions
 
-The **History → Sessions** tab lists every finished workout. Tap one to see every set, your notes, any swaps, any personal bests from that day, or to **delete** it.
+The **History → Sessions** tab lists every finished workout and cardio session (cardio shows its activity icon, time, distance and pace). Tap one to see every set, your notes, any swaps, any personal bests from that day, or to **delete** it.
 
 ### Progress
 
@@ -160,6 +186,8 @@ The **History → Progress** tab:
   - The chart shows estimated 1RM and top weight for each session. Tap a point for details, or **Show as table** to see the numbers.
   - A chart appears once an exercise has been logged in 2 or more sessions.
 - **Weekly volume:** total weight × reps per week for the last 12 weeks.
+- **Weekly cardio:** minutes per week, with hard minutes shown separately.
+- **Pace:** for runs, rides, rows and swims with a distance. Shows your latest and best pace, and a chart once you have 2 or more (higher is faster).
 
 **Volume** is weight × reps added up across completed sets. Home shows your total volume and your last 5 sessions.
 
@@ -175,7 +203,7 @@ The **History → Progress** tab:
 2. Tap **Export backup**. The iPhone share sheet opens.
 3. Tap **Save to Files**, choose **iCloud Drive** (e.g. a folder called *ApexForm*), then tap **Save**.
 
-The file is called `apexform-backup-YYYY-MM-DD.json`. It holds your profile, anchor lifts, plans and every workout.
+The file is called `apexform-backup-YYYY-MM-DD.json`. It holds your profile, anchor lifts, plans, every workout and cardio session, and your own exercises.
 
 ### How often
 
@@ -214,6 +242,7 @@ Damaged files, files from other apps, and backups from a newer version of the ap
 | **Backup** | Export a backup, restore from one, and see when you last backed up |
 | **Device storage** | Shows whether the app was opened from the home screen and whether its data is protected from being cleared. Both should say **Yes** |
 | **Training profile** | **Edit profile** (rebuilds a generated plan; your own plan is kept), **Edit anchor lifts**, **Create my own plan**, **Regenerate plan from recent sessions** (shown as **Replace my plan with a generated one** when you're using your own plan) |
+| **Weekly cardio** | Your weekly cardio target, 60–300 minutes (default 150). Hard minutes count double |
 | **Training blocks** | **Block length**, 4–8 weeks. The last week of each block is a deload |
 | **My exercises** | Exercises you added to the library. **Remove** takes one out of the library; plans and past sessions that use it keep it |
 | **Danger zone** | **Reset everything** permanently deletes all your data and returns to setup. It shows how many sessions would be lost and asks you to confirm. **Back up first.** |

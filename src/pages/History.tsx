@@ -1,12 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { ProgressChart, VolumeChart } from '@/components/charts'
+import { CardioWeeksChart, PaceChart, ProgressChart, VolumeChart } from '@/components/charts'
+import { NativeSelect } from '@/components/NativeSelect'
 import { PageHeader } from '@/components/PageHeader'
 import { SessionList } from '@/components/SessionList'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { completedCardio } from '@/db/cardio'
 import { db } from '@/db/db'
-import type { WorkoutLog } from '@/db/types'
+import type { CardioActivity, CardioSession, WorkoutLog } from '@/db/types'
+import { activitiesWithPace, activityLabel, fasterIsLower, formatPace, paceTrend, weeklyCardio } from '@/lib/cardio'
 import { exerciseProgress, loggedExercises, shortDate, weeklyVolume } from '@/lib/stats'
 import { cn } from '@/lib/utils'
 
@@ -14,9 +17,10 @@ const completedLogs = () => db.logs.where('status').equals('complete').toArray()
 
 export function History() {
   const logs = useLiveQuery(completedLogs, [])
+  const cardio = useLiveQuery(completedCardio, [])
   const [tab, setTab] = useState<'sessions' | 'progress'>('sessions')
 
-  if (!logs) return null
+  if (!logs || !cardio) return null
 
   return (
     <>
@@ -37,12 +41,12 @@ export function History() {
           </button>
         ))}
       </div>
-      {tab === 'sessions' ? <SessionList logs={logs} /> : <Progress logs={logs} />}
+      {tab === 'sessions' ? <SessionList logs={logs} cardio={cardio} /> : <Progress logs={logs} cardio={cardio} />}
     </>
   )
 }
 
-function Progress({ logs }: { logs: WorkoutLog[] }) {
+function Progress({ logs, cardio }: { logs: WorkoutLog[]; cardio: CardioSession[] }) {
   const exercises = loggedExercises(logs)
   const [picked, setPicked] = useState<string>()
   const [showTable, setShowTable] = useState(false)
@@ -63,14 +67,9 @@ function Progress({ logs }: { logs: WorkoutLog[] }) {
             <p className="text-sm text-muted-foreground">Log a weighted exercise to see its progress.</p>
           ) : (
             <>
-              <select
-                aria-label="Exercise"
-                value={name}
-                onChange={(e) => setPicked(e.target.value)}
-                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-base"
-              >
+              <NativeSelect aria-label="Exercise" value={name} onChange={(e) => setPicked(e.target.value)}>
                 {exercises.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
+              </NativeSelect>
 
               {latest && first && (
                 <div className="grid grid-cols-2 gap-2">
@@ -123,7 +122,63 @@ function Progress({ logs }: { logs: WorkoutLog[] }) {
           <VolumeChart weeks={weeklyVolume(logs)} />
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Weekly cardio</CardTitle>
+          <CardDescription>Minutes per week, last 12 weeks. Hard sessions (effort 7+) count double towards your target.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {cardio.length ? <CardioWeeksChart weeks={weeklyCardio(cardio)} /> : <p className="text-sm text-muted-foreground">Log cardio to see it here.</p>}
+        </CardContent>
+      </Card>
+
+      <PaceCard cardio={cardio} />
     </div>
+  )
+}
+
+// Pace over time for one activity, e.g. your 5 km runs getting faster.
+function PaceCard({ cardio }: { cardio: CardioSession[] }) {
+  const activities = activitiesWithPace(cardio)
+  const [picked, setPicked] = useState<CardioActivity>()
+  const activity = picked && activities.includes(picked) ? picked : activities[0]
+  const points = activity ? paceTrend(cardio, activity) : []
+  const best = points.length
+    ? points.reduce((a, b) => ((fasterIsLower(activity!) ? b.pace < a.pace : b.pace > a.pace) ? b : a))
+    : null
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Pace</CardTitle>
+        <CardDescription>For sessions with a distance. Higher on the chart is faster.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {!activity ? (
+          <p className="text-sm text-muted-foreground">Add a distance when you log a run, ride, row or swim to see your pace.</p>
+        ) : (
+          <>
+            {activities.length > 1 && (
+              <NativeSelect aria-label="Activity" value={activity} onChange={(e) => setPicked(e.target.value as CardioActivity)}>
+                {activities.map((a) => <option key={a} value={a}>{activityLabel(a)}</option>)}
+              </NativeSelect>
+            )}
+            {best && (
+              <div className="grid grid-cols-2 gap-2">
+                <Tile label="Latest" value={formatPace(activity, points.at(-1)!.pace)} />
+                <Tile label={`Best (${shortDate(best.date)})`} value={formatPace(activity, best.pace)} />
+              </div>
+            )}
+            {points.length >= 2 ? (
+              <PaceChart activity={activity} points={points} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Log 2 or more {activityLabel(activity).toLowerCase()} sessions with a distance to see a chart.</p>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

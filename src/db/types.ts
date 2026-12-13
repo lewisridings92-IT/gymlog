@@ -50,6 +50,8 @@ export interface PlanDay {
   // Set when the user renamed a day of a generated plan: the generator's name,
   // so the rename can be carried over when the plan is regenerated.
   generated_name?: string
+  // Optional cardio after the strength work, e.g. 10 min easy bike.
+  finisher?: CardioTarget
   exercises: PlanExercise[]
 }
 
@@ -67,6 +69,8 @@ export interface WorkoutPlan {
   generated_name?: string
   // When the current training block started, if restarted since created_at.
   block_started_at?: string
+  // Weekly cardio to aim for alongside the plan, e.g. 2 × 30 min easy.
+  cardio?: CardioPlan
   days: PlanDay[]
 }
 
@@ -101,6 +105,52 @@ export interface WorkoutLog {
   deload?: boolean
   note?: string // how the session went
   exercises: LoggedExercise[]
+}
+
+// ── Cardio ───────────────────────────────────────────────────────────────────
+
+export type CardioActivity =
+  | 'run' | 'cycle' | 'row' | 'walk' | 'elliptical' | 'stairs' | 'swim' | 'hiit' | 'other'
+
+export type CardioIntensity = 'easy' | 'moderate' | 'hard'
+
+export interface CardioTarget {
+  activity: CardioActivity
+  minutes: number
+  intensity: CardioIntensity
+}
+
+export interface CardioPlan {
+  sessions_per_week: number
+  minutes: number // per session
+  intensity: CardioIntensity
+  activity?: CardioActivity // any activity counts if not set
+}
+
+// Work/rest intervals for the interval timer, e.g. 8 × 30 s hard / 90 s easy.
+export interface CardioIntervals {
+  work_sec: number
+  rest_sec: number
+  rounds: number
+}
+
+export interface CardioSession {
+  id?: number
+  date: string // ISO date-time the session started
+  activity: CardioActivity
+  // in_progress sessions are running on the timer and saved as they go.
+  status: 'in_progress' | 'complete'
+  duration_sec: number
+  distance_m?: number
+  effort?: number // 1-10 (RPE)
+  avg_hr?: number // beats per minute
+  calories?: number
+  note?: string
+  intervals?: CardioIntervals
+  // While the timer runs: when it started and how long it has been paused.
+  timer?: { started_at: string; paused_ms: number; paused_at?: string }
+  // The strength day this was a finisher for, if any.
+  finisher_for?: string
 }
 
 // An exercise the user added to the library themselves.

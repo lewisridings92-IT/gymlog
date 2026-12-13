@@ -4,7 +4,7 @@ import { carryOverNames, renameDay, renamePlan, validateDayName, validatePlanNam
 import { getAnchors } from './anchors'
 import { db } from './db'
 import { getProfile } from './profile'
-import type { PlanDay, PlanExercise, WorkoutLog, WorkoutPlan } from './types'
+import type { CardioPlan, CardioTarget, PlanDay, PlanExercise, WorkoutLog, WorkoutPlan } from './types'
 
 // The number of recent sessions used when regenerating (as in the Base44 app).
 export const RECENT_LOGS = 6
@@ -39,7 +39,8 @@ export async function saveCustomPlan(draft: CustomPlanDraft, editingId?: number)
       await db.plans.update(editingId!, changes)
       return editingId!
     }
-    return saveNewPlan(plan)
+    const previous = await getActivePlan()
+    return saveNewPlan(previous?.cardio ? { ...plan, cardio: previous.cardio } : plan)
   })
 }
 
@@ -60,7 +61,7 @@ export async function generateAndSavePlan(): Promise<WorkoutPlan> {
   if (!profile?.onboarding_complete) throw new Error('Finish onboarding first')
   const previous = await getActivePlan()
   const generated = generatePlan({ profile, anchors: await getAnchors(), logs: await recentLogs() })
-  const plan = isCustomPlan(previous) ? generated : carryOverNames(previous, generated)
+  const plan = keepCardio(previous, isCustomPlan(previous) ? generated : carryOverNames(previous, generated))
   const id = await saveNewPlan(plan)
   return { ...plan, id }
 }
@@ -146,5 +147,31 @@ export async function renameActivePlan(planId: number, name: string): Promise<vo
     const plan = await db.plans.get(planId)
     if (!plan) throw new Error('Plan not found')
     await db.plans.update(planId, renamePlan(plan, name, !isCustomPlan(plan)))
+  })
+}
+
+// ── Cardio in the plan ───────────────────────────────────────────────────────
+
+// A rebuilt plan keeps the weekly cardio target and any finishers on days that
+// have the same name in the new plan.
+function keepCardio(previous: WorkoutPlan | null, next: Omit<WorkoutPlan, 'id'>): Omit<WorkoutPlan, 'id'> {
+  if (!previous) return next
+  const finishers = new Map(previous.days.filter((d) => d.finisher).map((d) => [d.day_name, d.finisher!]))
+  return {
+    ...next,
+    ...(previous.cardio && { cardio: previous.cardio }),
+    days: next.days.map((d) => (finishers.has(d.day_name) ? { ...d, finisher: finishers.get(d.day_name) } : d)),
+  }
+}
+
+// Sets (or with undefined, removes) the plan's weekly cardio target.
+export async function setPlanCardio(planId: number, cardio: CardioPlan | undefined): Promise<void> {
+  await db.plans.update(planId, { cardio })
+}
+
+export async function setDayFinisher(planId: number, dayIndex: number, finisher: CardioTarget | undefined): Promise<void> {
+  await updateDay(planId, dayIndex, (day) => {
+    const { finisher: _old, ...rest } = day
+    return finisher ? { ...rest, finisher } : rest
   })
 }

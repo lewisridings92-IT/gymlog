@@ -1,6 +1,8 @@
 import { PLAN_DRAFT_KEY } from '@/lib/customPlan'
 import { db, getSetting, setSetting } from './db'
-import type { AnchorExercise, CustomExercise, Setting, UserProfile, WorkoutLog, WorkoutPlan } from './types'
+import type {
+  AnchorExercise, CardioSession, CustomExercise, Setting, UserProfile, WorkoutLog, WorkoutPlan,
+} from './types'
 
 // Bump only if the backup layout changes; the Dexie schema version is stored alongside.
 const FORMAT = 1
@@ -21,6 +23,8 @@ export interface Backup {
     settings: Setting[]
     // Added with schema 2; missing from older backups.
     customExercises?: CustomExercise[]
+    // Added with schema 3; missing from older backups.
+    cardio?: CardioSession[]
   }
 }
 
@@ -37,6 +41,7 @@ export async function createBackup(now = new Date()): Promise<Backup> {
       logs: await db.logs.toArray(),
       settings: (await db.settings.toArray()).filter((s) => !SKIP_SETTINGS.has(s.key)),
       customExercises: await db.customExercises.toArray(),
+      cardio: await db.cardio.toArray(),
     },
   }))
 }
@@ -91,6 +96,9 @@ export function parseBackup(text: string): { ok: true; backup: Backup } | { ok: 
   if (data.customExercises !== undefined && !(Array.isArray(data.customExercises) &&
     (data.customExercises as unknown[]).every((e) => isObj(e) && isStr(e.name) && isStr(e.muscle_group) && isStr(e.equipment))))
     return { ok: false, error: 'An exercise in the backup is damaged.' }
+  if (data.cardio !== undefined && !(Array.isArray(data.cardio) &&
+    (data.cardio as unknown[]).every((c) => isObj(c) && isStr(c.date) && isStr(c.activity) && isNum(c.duration_sec))))
+    return { ok: false, error: 'A cardio session in the backup is damaged.' }
   const profiles = data.profile as unknown[]
   if (!profiles.every((p) => isObj(p) && isNum(p.frequency) && Array.isArray(p.equipment)))
     return { ok: false, error: 'The profile in the backup is damaged.' }
@@ -105,6 +113,7 @@ export function describeBackup(b: Backup) {
     plans: b.data.plans.length,
     anchors: b.data.anchors.length,
     customExercises: b.data.customExercises?.length ?? 0,
+    cardio: b.data.cardio?.filter((c) => c.status === 'complete').length ?? 0,
   }
 }
 
@@ -120,6 +129,7 @@ export async function restoreBackup(b: Backup): Promise<void> {
     await db.logs.bulkPut(b.data.logs)
     await db.settings.bulkPut(b.data.settings.filter((s) => !SKIP_SETTINGS.has(s.key)))
     await db.customExercises.bulkPut(b.data.customExercises ?? [])
+    await db.cardio.bulkPut(b.data.cardio ?? [])
   })
 }
 

@@ -29,6 +29,10 @@ const router = createHashRouter([
       { path: 'plan/build', lazy: async () => ({ Component: (await import('./pages/PlanBuilder')).PlanBuilder }) },
       // Without a day index it resumes the unfinished session.
       { path: 'workout/:dayIndex?', element: <Workout /> },
+      // Log or time cardio; ?activity=, ?for=<day> (a finisher) and ?mode=log preset it.
+      { path: 'cardio', lazy: async () => ({ Component: (await import('./pages/CardioLog')).CardioLog }) },
+      { path: 'cardio/live', lazy: async () => ({ Component: (await import('./pages/CardioLive')).CardioLive }) },
+      { path: 'cardio/:id', lazy: async () => ({ Component: (await import('./pages/CardioDetail')).CardioDetail }) },
       { path: 'history', lazy: async () => ({ Component: (await import('./pages/History')).History }) },
       { path: 'history/:id', lazy: async () => ({ Component: (await import('./pages/SessionDetail')).SessionDetail }) },
       { path: 'settings', lazy: async () => ({ Component: (await import('./pages/Settings')).Settings }) },

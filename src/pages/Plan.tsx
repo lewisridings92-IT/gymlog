@@ -6,6 +6,7 @@ import { ConfirmButton } from '@/components/ConfirmButton'
 import { ExercisePicker } from '@/components/ExercisePicker'
 import { DayNameField, RenameDayButton } from '@/components/DayName'
 import { NameField } from '@/components/NameField'
+import { FinisherEditor, FinisherLine, PlanCardioCard } from '@/components/PlanCardio'
 import { showToast } from '@/lib/toast'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
@@ -157,7 +158,9 @@ export function Plan() {
         ))}
       </div>
 
-      <Card className="mt-6">
+      <PlanCardioCard key={JSON.stringify(plan.cardio ?? null)} planId={plan.id!} cardio={plan.cardio} />
+
+      <Card className="mt-4">
         <CardHeader>
           <CardTitle>Want a different plan?</CardTitle>
           <CardDescription>
@@ -292,6 +295,11 @@ function DayCard({
               </li>
             ))}
           </ol>
+          {day.finisher && (
+            <div className="border-t border-border px-4 py-3">
+              <FinisherLine finisher={day.finisher} />
+            </div>
+          )}
           {editing && !picking && (
             <div className="px-3 pt-1">
               <Button variant="outline" className="w-full" onClick={() => setPicking(true)}>
@@ -309,6 +317,7 @@ function DayCard({
               onClose={() => setPicking(false)}
             />
           )}
+          {editing && !picking && <FinisherEditor planId={planId} dayIndex={index} finisher={day.finisher} />}
           <div className="p-3">
             <Button className="w-full" nativeButton={false} render={<Link to={`/workout/${index}`} />}>
               Start this session

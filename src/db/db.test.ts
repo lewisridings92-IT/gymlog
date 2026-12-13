@@ -53,6 +53,7 @@ describe('upgrading from version 1', () => {
     expect(plans.find((p) => p.status === 'archived')).not.toHaveProperty('block_started_at')
     expect(await upgraded.table('logs').count()).toBe(1)
     expect(await upgraded.table('customExercises').count()).toBe(0)
+    expect(await upgraded.table('cardio').count()).toBe(0)
     upgraded.close()
     await Dexie.delete(name)
   })

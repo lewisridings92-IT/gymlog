@@ -4,7 +4,7 @@ import { replaceAnchors } from './anchors'
 import { db } from './db'
 import {
   addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, recentLogs, refreshGeneratedPlan, removePlanExercise,
-  countSessionsNamed, renameActivePlan, renamePlanDay, renameSessions, restartBlock, restorePlanExercise, saveCustomPlan,
+  countSessionsNamed, renameActivePlan, renamePlanDay, renameSessions, restartBlock, restorePlanExercise, saveCustomPlan, setDayFinisher, setPlanCardio,
 } from './plans'
 import { saveProfile } from './profile'
 
@@ -176,6 +176,40 @@ describe('plans', () => {
     expect(await countSessionsNamed('Pull A')).toBe(2)
     expect(await renameSessions('Pull A', 'Pull')).toBe(2)
     expect((await db.logs.toArray()).map((l) => l.day_name)).toEqual(['Pull', 'Pull', 'Legs A'])
+  })
+
+  describe('cardio in the plan', () => {
+    it('sets and removes the weekly target and day finishers', async () => {
+      await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+      const plan = await generateAndSavePlan()
+      await setPlanCardio(plan.id!, { sessions_per_week: 2, minutes: 30, intensity: 'easy', activity: 'cycle' })
+      await setDayFinisher(plan.id!, 0, { activity: 'row', minutes: 10, intensity: 'moderate' })
+      let active = (await getActivePlan())!
+      expect(active.cardio).toMatchObject({ sessions_per_week: 2, activity: 'cycle' })
+      expect(active.days[0].finisher).toEqual({ activity: 'row', minutes: 10, intensity: 'moderate' })
+
+      await setPlanCardio(plan.id!, undefined)
+      await setDayFinisher(plan.id!, 0, undefined)
+      active = (await getActivePlan())!
+      expect(active.cardio).toBeUndefined()
+      expect(active.days[0]).not.toHaveProperty('finisher')
+    })
+
+    it('keeps the target and finishers when the plan is regenerated or customised', async () => {
+      await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+      const plan = await generateAndSavePlan()
+      await setPlanCardio(plan.id!, { sessions_per_week: 3, minutes: 20, intensity: 'hard' })
+      await setDayFinisher(plan.id!, 1, { activity: 'cycle', minutes: 10, intensity: 'easy' })
+
+      const regenerated = await generateAndSavePlan()
+      expect(regenerated.cardio).toMatchObject({ sessions_per_week: 3 })
+      expect(regenerated.days[1].finisher).toMatchObject({ activity: 'cycle' })
+
+      const customId = await saveCustomPlan({ name: 'Mine', days: regenerated.days }, regenerated.id)
+      const custom = (await db.plans.get(customId))!
+      expect(custom.cardio).toMatchObject({ sessions_per_week: 3 })
+      expect(custom.days[1].finisher).toMatchObject({ activity: 'cycle' })
+    })
   })
 
   it('returns recent completed logs, newest first', async () => {

@@ -20,6 +20,7 @@ async function seed() {
   })
   await setSetting('restTimer', { until: 1, total: 90, label: 'x' })
   await db.customExercises.add({ name: 'Viking Press', muscle_group: 'Shoulders', equipment: 'Machine', compound: true })
+  await db.cardio.add({ date: '2026-10-07T07:00:00Z', activity: 'run', status: 'complete', duration_sec: 1800, distance_m: 5000 })
 }
 
 beforeEach(async () => {
@@ -45,19 +46,21 @@ describe('backup round trip', () => {
     expect(await db.plans.toArray()).toEqual(before.plans)
     expect((await db.profile.toArray())[0].frequency).toBe(4)
     expect((await db.customExercises.toArray()).map((e) => e.name)).toEqual(['Viking Press'])
+    expect((await db.cardio.toArray())[0]).toMatchObject({ activity: 'run', distance_m: 5000 })
     expect(describeBackup(parsed.backup)).toEqual({
-      exportedAt: '2026-10-08T12:00:00.000Z', sessions: 1, plans: 1, anchors: 1, customExercises: 1,
+      exportedAt: '2026-10-08T12:00:00.000Z', sessions: 1, plans: 1, anchors: 1, customExercises: 1, cardio: 1,
     })
   })
 
   it('restores a backup made before custom exercises existed', async () => {
     await seed()
-    const { customExercises: _none, ...oldData } = (await createBackup()).data
+    const { customExercises: _none, cardio: _noCardio, ...oldData } = (await createBackup()).data
     const parsed = parseBackup(JSON.stringify({ app: 'apexform', format: 1, schema: 1, exportedAt: 'x', data: oldData }))
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
     await restoreBackup(parsed.backup)
     expect(await db.customExercises.count()).toBe(0)
+    expect(await db.cardio.count()).toBe(0)
     expect(await db.logs.count()).toBe(1)
   })
 
@@ -88,6 +91,7 @@ describe('parseBackup', () => {
     ['newer format', JSON.stringify({ ...valid(), format: 99 }), /newer version/],
     ['missing table', JSON.stringify({ ...valid(), data: { ...valid().data, logs: undefined } }), /missing its logs/],
     ['damaged exercise', JSON.stringify({ ...valid(), data: { ...valid().data, customExercises: [{ name: 1 }] } }), /exercise in the backup/],
+    ['damaged cardio', JSON.stringify({ ...valid(), data: { ...valid().data, cardio: [{ date: 'x' }] } }), /cardio session/],
     ['damaged log', JSON.stringify({ ...valid(), data: { ...valid().data, logs: [{ date: 5 }] } }), /Workout 1/],
   ])('rejects %s', (_, text, message) => {
     const r = parseBackup(text)

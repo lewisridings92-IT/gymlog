@@ -17,6 +17,7 @@ import { addDemoHistory, removeDemoHistory } from '@/db/demo'
 import { generateAndSavePlan, getActivePlan, isCustomPlan } from '@/db/plans'
 import { isInstalled, isStoragePersisted, requestPersistentStorage } from '@/db/storage'
 import { saveFile } from '@/lib/share'
+import { CARDIO_GOAL_KEY, CARDIO_GOAL_OPTIONS, DEFAULT_CARDIO_GOAL } from '@/lib/cardio'
 import { BLOCK_WEEK_OPTIONS, BLOCK_WEEKS_KEY, DEFAULT_BLOCK_WEEKS } from '@/lib/schedule'
 import { shortDate } from '@/lib/stats'
 
@@ -76,6 +77,7 @@ export function Settings() {
         </Card>
 
         <BlockCard />
+        <CardioGoalCard />
         <MyExercisesCard />
         <ResetCard />
         {import.meta.env.DEV && <DevTools />}
@@ -164,7 +166,8 @@ function BackupCard() {
             <p>
               Backup from <strong>{shortDate(info.exportedAt)}</strong>: {info.sessions} sessions, {info.plans}{' '}
               {info.plans === 1 ? 'plan' : 'plans'}, {info.anchors} anchor lifts
-              {info.customExercises > 0 && `, ${info.customExercises} of your own exercises`}.
+              {info.customExercises > 0 && `, ${info.customExercises} of your own exercises`}
+              {info.cardio > 0 && `, ${info.cardio} cardio sessions`}.
             </p>
             <p className="text-muted-foreground">
               Restoring <strong>replaces everything</strong> currently on this phone with this backup.
@@ -410,6 +413,39 @@ function MyExercisesCard() {
           </ul>
         </CardContent>
       )}
+    </Card>
+  )
+}
+
+// ── Weekly cardio target ─────────────────────────────────────────────────────
+
+function CardioGoalCard() {
+  const goal = useLiveQuery(() => getSetting<number>(CARDIO_GOAL_KEY), [])
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Weekly cardio</CardTitle>
+        <CardDescription>
+          The NHS and WHO suggest at least 150 minutes of moderate activity a week, or 75 minutes of vigorous activity.
+          Hard sessions (effort 7 or more) count double.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>Weekly target</span>
+          <NativeSelect
+            className="w-32"
+            value={goal ?? DEFAULT_CARDIO_GOAL}
+            onChange={(e) => setSetting(CARDIO_GOAL_KEY, Number(e.target.value))}
+          >
+            {CARDIO_GOAL_OPTIONS.map((m) => (
+              <option key={m} value={m}>
+                {m} min
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      </CardContent>
     </Card>
   )
 }

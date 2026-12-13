@@ -1,30 +1,7 @@
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { buildUpperLower, onboard, tap } from './helpers.ts'
 
 // The main journeys through the app, on a phone-sized screen.
-
-// Scrolls a control to the middle of the screen before tapping it, as a person
-// would, so the sticky Save bar and tab bar don't cover it.
-async function tap(target: Locator) {
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  await target.click()
-}
-
-// Goes through the four profile steps with the default answers.
-async function onboard(page: Page) {
-  await page.goto('./#/')
-  await expect(page.getByRole('heading', { name: 'Your schedule' })).toBeVisible()
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Finish' }).click()
-  await expect(page.getByRole('heading', { name: 'Your plan' })).toBeVisible()
-}
-
-// Builds an Upper / Lower plan from the template and saves it.
-async function buildUpperLower(page: Page) {
-  await page.getByRole('link', { name: /Create my own/ }).click()
-  await page.getByRole('button', { name: /Upper \/ Lower/ }).click()
-  await page.getByRole('button', { name: 'Save plan' }).click()
-  await expect(page.getByRole('heading', { name: 'My plan' })).toBeVisible()
-}
 
 test('sets up, builds a plan from a template and renames a day', async ({ page }) => {
   await onboard(page)

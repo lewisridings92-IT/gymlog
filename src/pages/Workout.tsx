@@ -17,7 +17,8 @@ import {
   personalRecords, removeLastSet, saveSession, sessionStats, setExerciseNote, setSessionNote, startSession, swapExercise,
   updateSet,
 } from '@/db/sessions'
-import type { Equipment, LoggedExercise, LoggedSet, PlanDay, WorkoutLog } from '@/db/types'
+import type { CardioTarget, Equipment, LoggedExercise, LoggedSet, PlanDay, WorkoutLog } from '@/db/types'
+import { activityLabel, describeTarget } from '@/lib/cardio'
 import { alternativesFor, findExercise, isTimed } from '@/lib/exercises'
 import { parseRestSec } from '@/lib/generator/generate'
 import { BLOCK_WEEKS_KEY, blockStart, blockStatus, DEFAULT_BLOCK_WEEKS } from '@/lib/schedule'
@@ -40,6 +41,8 @@ export function Workout() {
   const [equipment, setEquipment] = useState<Equipment[]>([])
   // Whether a new session should be a deload (last week of the training block).
   const [deload, setDeload] = useState(false)
+  // The plan's cardio finishers by day name, offered at the end of a session.
+  const [finishers, setFinishers] = useState<Record<string, CardioTarget>>({})
 
   // Load or start the session. startSession is safe to call twice.
   useEffect(() => {
@@ -58,6 +61,7 @@ export function Workout() {
       setEquipment(profile?.equipment ?? [])
       const isDeload = !!plan && blockStatus(blockStart(plan), weeks ?? DEFAULT_BLOCK_WEEKS).deload
       setDeload(isDeload)
+      setFinishers(Object.fromEntries((plan?.days ?? []).filter((d) => d.finisher).map((d) => [d.day_name, d.finisher!])))
       if (savedRest && savedRest.until > Date.now() - 60_000) setRestState(savedRest)
 
       const wanted = dayIndex !== undefined ? plan?.days[Number(dayIndex)] : undefined
@@ -108,7 +112,10 @@ export function Workout() {
           <p className="text-sm text-muted-foreground">{finished.log.day_name}</p>
         </header>
         <SessionSummary log={finished.log} records={finished.records} />
-        <Button size="lg" className="mt-6 w-full" nativeButton={false} render={<Link to="/" replace />}>
+        {finishers[finished.log.day_name] && (
+          <FinisherPrompt finisher={finishers[finished.log.day_name]} dayName={finished.log.day_name} className="mt-4" />
+        )}
+        <Button size="lg" variant={finishers[finished.log.day_name] ? 'outline' : 'default'} className="mt-4 w-full" nativeButton={false} render={<Link to="/" replace />}>
           Done
         </Button>
       </>
@@ -189,6 +196,13 @@ export function Workout() {
           />
         ))}
       </div>
+
+      {finishers[log.day_name] && (
+        <p className="mt-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+          <span className="text-muted-foreground">Finisher after this session: </span>
+          {describeTarget(finishers[log.day_name])}
+        </p>
+      )}
 
       <label className="mt-6 block">
         <span className="mb-1 block text-sm font-medium">Session notes</span>
@@ -525,5 +539,19 @@ function NoteBox({
       onChange={(e) => onChange(e.target.value)}
       className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-base placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
     />
+  )
+}
+
+// After a session with a cardio finisher: start it on the timer.
+function FinisherPrompt({ finisher, dayName, className }: { finisher: CardioTarget; dayName: string; className?: string }) {
+  const to = `/cardio?activity=${finisher.activity}&for=${encodeURIComponent(dayName)}`
+  return (
+    <div className={cn('rounded-xl border border-primary bg-primary/10 px-4 py-3', className)}>
+      <p className="font-medium">Finisher: {describeTarget(finisher)}</p>
+      <p className="mb-3 text-sm text-muted-foreground">Keep it {finisher.intensity} so it doesn't eat into your recovery.</p>
+      <Button size="lg" className="w-full" nativeButton={false} render={<Link to={to} replace />}>
+        Start {activityLabel(finisher.activity).toLowerCase()}
+      </Button>
+    </div>
   )
 }

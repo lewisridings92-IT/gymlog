@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Clock, Play, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { CardioCard } from '@/components/CardioCard'
 import { DayNameField, RenameDayButton } from '@/components/DayName'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { backupDue, daysSince, lastBackupAt } from '@/db/backup'
 import { db, getSetting } from '@/db/db'
 import { generateAndSavePlan, getActivePlan } from '@/db/plans'
 import { getProfile } from '@/db/profile'
+import { completedCardio } from '@/db/cardio'
 import { getInProgress } from '@/db/sessions'
 import { estimateDayMinutes } from '@/lib/generator/generate'
 import { goalLabel } from '@/lib/options'
@@ -22,6 +24,7 @@ export function Dashboard() {
   const plan = useLiveQuery(getActivePlan, [])
   const logs = useLiveQuery(() => db.logs.where('status').equals('complete').toArray(), [])
   const inProgress = useLiveQuery(getInProgress, [])
+  const cardio = useLiveQuery(completedCardio, [])
   const lastBackup = useLiveQuery(lastBackupAt, [])
   const blockWeeks = useLiveQuery(() => getSetting<number>(BLOCK_WEEKS_KEY), [])
   const [busy, setBusy] = useState(false)
@@ -96,6 +99,8 @@ export function Dashboard() {
         </Link>
       )}
 
+      {plan !== undefined && <CardioCard planCardio={plan?.cardio} />}
+
       {block?.over && (
         <Link to="/plan" className="mb-4 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
           <span className="flex-1">
@@ -167,13 +172,13 @@ export function Dashboard() {
         </section>
       )}
 
-      {logs && logs.length > 0 && (
+      {logs && cardio && logs.length + cardio.length > 0 && (
         <section>
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-sm font-medium text-muted-foreground">Recent sessions</h2>
             <Link to="/history" className="text-sm text-muted-foreground">See all</Link>
           </div>
-          <SessionList logs={logs} limit={5} />
+          <SessionList logs={logs} cardio={cardio} limit={5} />
         </section>
       )}
     </>

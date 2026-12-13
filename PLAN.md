@@ -104,6 +104,17 @@ The app is only for the user, on their **iPhone**. There are no accounts and no 
 - **Faster first load:** less-used screens are lazy routes; charts load only with History.
 - **End-to-end tests:** Playwright in `e2e/`, emulated iPhone 15 (WebKit) and Pixel 7 (Chromium), run in CI before deploy.
 
+## Cardio (added 2026-12-14)
+
+- **Table:** `cardio` (Dexie `version(3)`, new table), included in backups (optional in older ones). Strength stats (volume, PBs, Next up) ignore it.
+- **Recording** (`#/cardio`): log a past session, run a timer (`#/cardio/live`, from a saved start time with pause tracking, so it survives the phone locking), or an interval timer with Web Audio beeps and a screen wake lock. One running timer at a time. Detail at `#/cardio/:id`.
+- **Fields:** activity (9 kinds), duration, distance (km or m by activity), effort 1–10, average HR, calories, notes. Pace per sport: /km, /500 m, /100 m or km/h (`src/lib/cardio.ts`).
+- **Weekly target:** `cardioGoal` setting, default 150 moderate minutes; effort 7+ counts double (NHS/WHO).
+- **Plan:** optional `cardio` target on the plan (sessions × minutes, intensity, optional activity; a session counts at 80%+ of the minutes) and optional `finisher` per day. Both are kept through regenerate and customise.
+- **Tip:** hard cardio (effort 7+) within 24 h after, or just before, a leg-dominant day shows an interference tip (Wilson et al. 2012).
+- **History:** cardio is in the session list; Progress has weekly cardio minutes and pace trends.
+- **Not possible as a PWA:** background GPS on iPhone, and Apple Health or Google Fit access.
+
 ## Build phases
 
 1. **Setup:** Vite project, git, Tailwind/shadcn, dark theme, Dexie database, PWA setup.

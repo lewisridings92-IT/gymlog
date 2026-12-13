@@ -1,5 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { AnchorExercise, CustomExercise, Setting, UserProfile, WorkoutLog, WorkoutPlan } from './types'
+import type {
+  AnchorExercise, CardioSession, CustomExercise, Setting, UserProfile, WorkoutLog, WorkoutPlan,
+} from './types'
 
 // All data lives in IndexedDB on the device. Nothing is sent anywhere.
 export const db = new Dexie('apexform') as Dexie & {
@@ -9,6 +11,7 @@ export const db = new Dexie('apexform') as Dexie & {
   logs: EntityTable<WorkoutLog, 'id'>
   settings: EntityTable<Setting, 'key'>
   customExercises: EntityTable<CustomExercise, 'id'>
+  cardio: EntityTable<CardioSession, 'id'>
 }
 
 // Only indexed fields are listed; other fields are stored as-is.
@@ -34,6 +37,9 @@ export function applySchema(d: Dexie): void {
         plan.block_started_at ??= now
       })
     })
+
+  // v3 (2026-12-14): cardio sessions. A new, empty table.
+  d.version(3).stores({ cardio: '++id, date, status' })
 }
 
 applySchema(db)

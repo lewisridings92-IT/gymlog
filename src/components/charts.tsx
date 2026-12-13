@@ -1,6 +1,8 @@
 import {
   Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
+import type { CardioActivity } from '@/db/types'
+import { fasterIsLower, formatPace, type PacePoint, type WeekCardio } from '@/lib/cardio'
 import { compactKg, type ProgressPoint, shortDate, type WeekVolume } from '@/lib/stats'
 
 // Shared chart styling: recessive axes and grid, text in text colours (never series colours).
@@ -114,6 +116,97 @@ export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
           />
           <Bar dataKey="volume" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
         </BarChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+// ── Weekly cardio: minutes per week, hard minutes stacked on top ──
+
+export function CardioWeeksChart({ weeks }: { weeks: WeekCardio[] }) {
+  const data = weeks.map((w) => ({ ...w, other: Math.round(w.minutes - w.vigorousMinutes), hard: Math.round(w.vigorousMinutes) }))
+  return (
+    <figure>
+      <figcaption className="mb-2 flex gap-4 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5"><Swatch color="var(--series-1)" />Easy and moderate</span>
+        <span className="flex items-center gap-1.5"><Swatch color="var(--series-2)" />Hard</span>
+      </figcaption>
+      <div className="h-44">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barCategoryGap={2}>
+            <CartesianGrid {...GRID} />
+            <XAxis dataKey="week" {...AXIS} tickFormatter={(d: string) => shortDate(d)} minTickGap={16} />
+            <YAxis {...AXIS} axisLine={false} width={36} allowDecimals={false} />
+            <Tooltip
+              cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null
+                const w = payload[0].payload as WeekCardio
+                return (
+                  <TooltipCard>
+                    <div className="mb-1 font-medium">Week of {shortDate(w.week)}</div>
+                    {w.sessions ? (
+                      <>
+                        <div>{Math.round(w.minutes)} min in {w.sessions} {w.sessions === 1 ? 'session' : 'sessions'}</div>
+                        {w.vigorousMinutes > 0 && <div className="text-muted-foreground">{Math.round(w.vigorousMinutes)} min hard</div>}
+                      </>
+                    ) : (
+                      <div>No cardio</div>
+                    )}
+                  </TooltipCard>
+                )
+              }}
+            />
+            <Bar dataKey="other" stackId="m" fill="var(--series-1)" maxBarSize={28} isAnimationActive={false} />
+            <Bar dataKey="hard" stackId="m" fill="var(--series-2)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </figure>
+  )
+}
+
+// ── Pace over time for one activity; up is faster ──
+
+export function PaceChart({ activity, points }: { activity: CardioActivity; points: PacePoint[] }) {
+  const lower = fasterIsLower(activity)
+  return (
+    <div className="h-48">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={points} margin={{ top: 16, right: 16, bottom: 0, left: 0 }}>
+          <CartesianGrid {...GRID} />
+          <XAxis dataKey="date" {...AXIS} tickFormatter={(d: string) => shortDate(d)} minTickGap={24} />
+          <YAxis
+            {...AXIS}
+            axisLine={false}
+            width={52}
+            domain={['auto', 'auto']}
+            // Seconds-per-km paces are better when lower, so flip the axis.
+            reversed={lower}
+            tickFormatter={(v: number) => formatPace(activity, v).split(' ')[0]}
+          />
+          <Tooltip
+            cursor={{ stroke: 'var(--muted-foreground)', strokeWidth: 1 }}
+            content={({ active, payload }) => {
+              if (!active || !payload?.length) return null
+              const p = payload[0].payload as PacePoint
+              return (
+                <TooltipCard>
+                  <div className="mb-1 font-medium">{shortDate(p.date)}</div>
+                  <div>{formatPace(activity, p.pace)}</div>
+                </TooltipCard>
+              )
+            }}
+          />
+          <Line
+            type="monotone"
+            dataKey="pace"
+            stroke="var(--series-1)"
+            strokeWidth={2}
+            dot={{ r: 4, fill: 'var(--series-1)', stroke: 'var(--card)', strokeWidth: 2 }}
+            isAnimationActive={false}
+          />
+        </LineChart>
       </ResponsiveContainer>
     </div>
   )

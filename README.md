@@ -1,8 +1,8 @@
-# ApexForm
+# GymLog
 
 A personal strength-training planner and workout log for iPhone. It builds a training plan around the lifts you know work for you, logs every set, and tracks your progress over time.
 
-**Open the app:** https://lewisridings92-it.github.io/apexform/
+**Open the app:** https://lewisridings92-it.github.io/gymlog/
 
 - **Private:** there are no accounts. Everything you enter is stored on your phone and is never sent anywhere.
 - **Works offline:** once installed, it works in the gym without signal.
@@ -29,11 +29,16 @@ A personal strength-training planner and workout log for iPhone. It builds a tra
 
 ## Installing on iPhone
 
-1. Open **Safari** (it must be Safari, not Chrome) and go to `lewisridings92-it.github.io/apexform/`.
+1. Open **Safari** (it must be Safari, not Chrome) and go to `lewisridings92-it.github.io/gymlog/`.
 2. Tap **Share** (the square with an up arrow), then **Add to Home Screen**, then **Add**.
-3. **Always open ApexForm from the home-screen icon.**
+3. **Always open GymLog from the home-screen icon.**
 
-> **Why the icon matters:** Safari can clear data for websites you haven't added to your home screen. Opened from the icon, ApexForm runs as its own app and its data is protected. You can check this in **Settings → Device storage**: both rows should say **Yes**.
+> **Why the icon matters:** Safari can clear data for websites you haven't added to your home screen. Opened from the icon, GymLog runs as its own app and its data is protected. You can check this in **Settings → Device storage**: both rows should say **Yes**.
+
+> **Had the old ApexForm icon?** The app was renamed to GymLog and moved from `…/apexform/` to `…/gymlog/`. Your workouts don't move by themselves:
+> 1. Open the old **ApexForm** icon, go to **Settings → Export backup** and save the file to Files.
+> 2. Install GymLog from the new address (steps above), open it, go through the quick setup (the backup replaces it), then go to **Settings → Backup → Restore…**, pick that file and tap **Replace and restore**.
+> 3. Check your history is there, then delete the old ApexForm icon.
 
 ---
 
@@ -177,15 +182,15 @@ Workouts recorded on your Apple Watch can be brought in from Apple Health, so yo
 1. Open the **Health** app and tap your picture (top right).
 2. Tap **Export All Health Data**, then **Export**. It can take a minute.
 3. Choose **Save to Files** and save *export.zip*, e.g. in Downloads.
-4. In ApexForm, tap **Import from Apple Watch** (on Home in the cardio card, or on the Cardio page), then **Choose export file**, and pick it.
+4. In GymLog, tap **Import from Apple Watch** (on Home in the cardio card, or on the Cardio page), then **Choose export file**, and pick it.
 
 The file is read on your phone and never uploaded; you can delete it from Files afterwards. Large exports take a minute or two to read.
 
 **Before anything is saved**, you see a list of the workouts found:
 
 - Each workout is matched to an activity (Running → Running, Cycling → Cycling, Rowing → Rowing, Hiking → Walking, HIIT, and so on; anything else → Other). Change it with **Save as** if needed.
-- Workouts already in ApexForm (starting within 3 minutes of one you have) show **Already in ApexForm** and are skipped. Repeat the export whenever you want to catch up, e.g. once a week, and only new workouts are added.
-- Strength workouts recorded on the watch start unticked, because you log those in ApexForm. Tick one to import it as cardio anyway.
+- Workouts already in GymLog (starting within 3 minutes of one you have) show **Already in GymLog** and are skipped. Repeat the export whenever you want to catch up, e.g. once a week, and only new workouts are added.
+- Strength workouts recorded on the watch start unticked, because you log those in GymLog. Tick one to import it as cardio anyway.
 
 Imported sessions show **from Apple Watch** on their detail page, with distance, calories and average heart rate when the watch recorded them.
 
@@ -220,9 +225,9 @@ The **History → Progress** tab:
 
 1. Open **Settings**. **Backup** is the first card.
 2. Tap **Export backup**. The iPhone share sheet opens.
-3. Tap **Save to Files**, choose **iCloud Drive** (e.g. a folder called *ApexForm*), then tap **Save**.
+3. Tap **Save to Files**, choose **iCloud Drive** (e.g. a folder called *GymLog*), then tap **Save**.
 
-The file is called `apexform-backup-YYYY-MM-DD.json`. It holds your profile, anchor lifts, plans, every workout and cardio session, and your own exercises.
+The file is called `gymlog-backup-YYYY-MM-DD.json`. It holds your profile, anchor lifts, plans, every workout and cardio session, and your own exercises.
 
 ### How often
 

@@ -52,7 +52,7 @@ describe('backup round trip', () => {
     })
   })
 
-  it('restores a backup made before custom exercises existed', async () => {
+  it('restores an ApexForm-era backup made before custom exercises existed', async () => {
     await seed()
     const { customExercises: _none, cardio: _noCardio, ...oldData } = (await createBackup()).data
     const parsed = parseBackup(JSON.stringify({ app: 'apexform', format: 1, schema: 1, exportedAt: 'x', data: oldData }))
@@ -81,13 +81,13 @@ describe('backup round trip', () => {
 
 describe('parseBackup', () => {
   const valid = () => ({
-    app: 'apexform', format: 1, schema: 1, exportedAt: '2026-10-08',
+    app: 'gymlog', format: 1, schema: 1, exportedAt: '2026-10-08',
     data: { profile: [], anchors: [], plans: [], logs: [], settings: [] },
   })
 
   it.each([
     ['not json', '{oops', /not valid JSON/],
-    ['another app', JSON.stringify({ app: 'other' }), /not an ApexForm backup/],
+    ['another app', JSON.stringify({ app: 'other' }), /not an GymLog backup/],
     ['newer format', JSON.stringify({ ...valid(), format: 99 }), /newer version/],
     ['missing table', JSON.stringify({ ...valid(), data: { ...valid().data, logs: undefined } }), /missing its logs/],
     ['damaged exercise', JSON.stringify({ ...valid(), data: { ...valid().data, customExercises: [{ name: 1 }] } }), /exercise in the backup/],
@@ -121,6 +121,6 @@ describe('reminder', () => {
 
 describe('backupFileName', () => {
   it('includes the date', () => {
-    expect(backupFileName(new Date(2026, 9, 8))).toBe('apexform-backup-2026-10-08.json')
+    expect(backupFileName(new Date(2026, 9, 8))).toBe('gymlog-backup-2026-10-08.json')
   })
 })

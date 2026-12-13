@@ -36,7 +36,7 @@ export function Dashboard() {
   return (
     <>
       <PageHeader
-        title={goal ? `${goalLabel(goal)} Block` : 'ApexForm'}
+        title={goal ? `${goalLabel(goal)} Block` : 'GymLog'}
         subtitle={profile ? [blockLabel, `${profile.frequency} days a week`, `${profile.session_length} min sessions`].filter(Boolean).join(' · ') : undefined}
       />
 

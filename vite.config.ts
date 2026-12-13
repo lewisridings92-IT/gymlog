@@ -6,7 +6,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // GitHub Pages serves the app from /<repo-name>/
-const base = process.env.GITHUB_PAGES ? '/apexform/' : '/'
+const base = process.env.GITHUB_PAGES ? '/gymlog/' : '/'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -18,8 +18,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icon.svg'],
       manifest: {
-        name: 'ApexForm',
-        short_name: 'ApexForm',
+        name: 'GymLog',
+        short_name: 'GymLog',
         description: 'Personal strength training planner and log',
         theme_color: '#0a0a0a',
         background_color: '#0a0a0a',

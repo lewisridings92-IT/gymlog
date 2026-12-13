@@ -40,7 +40,7 @@ export function CardioImport() {
     setRows(list)
     const fresh = list.filter((r) => !r.duplicate).length
     setMessage(list.length
-      ? { text: `Found ${list.length} ${list.length === 1 ? 'workout' : 'workouts'}${fresh < list.length ? `, ${list.length - fresh} already in ApexForm` : ''}.` }
+      ? { text: `Found ${list.length} ${list.length === 1 ? 'workout' : 'workouts'}${fresh < list.length ? `, ${list.length - fresh} already in GymLog` : ''}.` }
       : { text: 'No workouts found in that export.', error: true })
   }
 
@@ -111,7 +111,7 @@ export function CardioImport() {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            Do it again whenever you want to catch up, e.g. once a week. Workouts already in ApexForm are skipped. The file is read on this
+            Do it again whenever you want to catch up, e.g. once a week. Workouts already in GymLog are skipped. The file is read on this
             phone and never uploaded; you can delete it from Files afterwards.
           </p>
         </CardContent>
@@ -173,8 +173,8 @@ function Review({
                     {' · '}{formatClock(w.duration_sec)}
                     {w.distance_m ? ` · ${formatDistance(w.activity, w.distance_m)}` : ''}
                   </span>
-                  {r.duplicate && <span className="block text-xs text-muted-foreground">Already in ApexForm</span>}
-                  {!r.duplicate && w.strength && <span className="block text-xs text-muted-foreground">Strength: log these in ApexForm instead. Tick to import as cardio anyway.</span>}
+                  {r.duplicate && <span className="block text-xs text-muted-foreground">Already in GymLog</span>}
+                  {!r.duplicate && w.strength && <span className="block text-xs text-muted-foreground">Strength: log these in GymLog instead. Tick to import as cardio anyway.</span>}
                 </span>
               </label>
               {r.selected && (

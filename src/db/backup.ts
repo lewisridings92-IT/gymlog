@@ -10,8 +10,11 @@ const LAST_BACKUP_KEY = 'lastBackupAt'
 // Short-lived state that should not be restored from a backup.
 const SKIP_SETTINGS = new Set(['restTimer', PLAN_DRAFT_KEY])
 
+// Backups made before the rename to GymLog say 'apexform'; both are accepted.
+const APP_IDS = ['gymlog', 'apexform']
+
 export interface Backup {
-  app: 'apexform'
+  app: 'gymlog' | 'apexform'
   format: number
   schema: number
   exportedAt: string
@@ -30,7 +33,7 @@ export interface Backup {
 
 export async function createBackup(now = new Date()): Promise<Backup> {
   return db.transaction('r', db.tables, async () => ({
-    app: 'apexform' as const,
+    app: 'gymlog' as const,
     format: FORMAT,
     schema: db.verno,
     exportedAt: now.toISOString(),
@@ -48,7 +51,7 @@ export async function createBackup(now = new Date()): Promise<Backup> {
 
 export function backupFileName(now = new Date()): string {
   const d = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-  return `apexform-backup-${d}.json`
+  return `gymlog-backup-${d}.json`
 }
 
 export async function markBackedUp(now = new Date()): Promise<void> {
@@ -73,7 +76,7 @@ export function parseBackup(text: string): { ok: true; backup: Backup } | { ok: 
   } catch {
     return { ok: false, error: 'This file is not a backup (it is not valid JSON).' }
   }
-  if (!isObj(raw) || raw.app !== 'apexform') return { ok: false, error: 'This file is not an ApexForm backup.' }
+  if (!isObj(raw) || !APP_IDS.includes(raw.app as string)) return { ok: false, error: 'This file is not an GymLog backup.' }
   if (!isNum(raw.format) || (raw.format as number) > FORMAT)
     return { ok: false, error: 'This backup was made by a newer version of the app.' }
   if (isNum(raw.schema) && (raw.schema as number) > db.verno)

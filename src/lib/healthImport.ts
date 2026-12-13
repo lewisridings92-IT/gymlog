@@ -13,13 +13,13 @@ export interface ImportedWorkout {
   calories?: number
   avg_hr?: number
   appleType: string // as Apple names it, e.g. "HKWorkoutActivityTypeRowing"
-  strength: boolean // strength workouts are logged in ApexForm itself, so skipped by default
+  strength: boolean // strength workouts are logged in GymLog itself, so skipped by default
 }
 
 // ── Workout types ────────────────────────────────────────────────────────────
 
 // Apple's name for a workout ("HKWorkoutActivityTypeRunning", "Outdoor Run",
-// "Indoor Cycle"...) to an ApexForm activity, or 'strength'.
+// "Indoor Cycle"...) to an GymLog activity, or 'strength'.
 export function mapAppleType(name: string): CardioActivity | 'strength' {
   const n = name.replace(/^HKWorkoutActivityType/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
   if (/strength|weight|core training/.test(n)) return 'strength'
@@ -190,7 +190,7 @@ export class WorkoutScanner {
 
 const SAME_START_MS = 3 * 60_000
 
-// Whether ApexForm already has this workout: a cardio session starting within
+// Whether GymLog already has this workout: a cardio session starting within
 // a few minutes of it.
 export function isDuplicate(w: Pick<ImportedWorkout, 'start'>, existing: Pick<CardioSession, 'date'>[]): boolean {
   const t = new Date(w.start).getTime()

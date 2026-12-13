@@ -22,7 +22,7 @@ test('imports from the Health export and skips workouts it already has the secon
 
   await expect(page.getByText('Found 2 workouts.')).toBeVisible()
   await expect(page.getByRole('checkbox', { name: /Import Running/ })).toBeChecked()
-  // Strength workouts are logged in ApexForm, so they start unticked.
+  // Strength workouts are logged in GymLog, so they start unticked.
   await expect(page.getByRole('checkbox', { name: /Import Traditional Strength Training/ })).not.toBeChecked()
   await tap(page.getByRole('button', { name: 'Import 1 workout' }))
 
@@ -34,7 +34,7 @@ test('imports from the Health export and skips workouts it already has the secon
   // A later export includes the same workout: it's shown but can't be imported twice.
   await page.goto('./#/cardio/import')
   await page.locator('input[type="file"]').setInputFiles(file)
-  await expect(page.getByText(/1 already in ApexForm/)).toBeVisible()
+  await expect(page.getByText(/1 already in GymLog/)).toBeVisible()
   await expect(page.getByRole('checkbox', { name: /Import Running/ })).toBeDisabled()
 })
 

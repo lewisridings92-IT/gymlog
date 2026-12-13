@@ -4,6 +4,7 @@ import type {
 } from './types'
 
 // All data lives in IndexedDB on the device. Nothing is sent anywhere.
+// Named before the app became GymLog. Never rename: the phone finds its data by this name.
 export const db = new Dexie('apexform') as Dexie & {
   profile: EntityTable<UserProfile, 'id'>
   anchors: EntityTable<AnchorExercise, 'id'>

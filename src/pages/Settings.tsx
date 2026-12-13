@@ -237,7 +237,7 @@ function StorageCard() {
         <Row label="Protected from clearing" ok={persisted} />
         {!installed && (
           <p className="text-muted-foreground">
-            In Safari, tap Share → Add to Home Screen, then always open ApexForm from that icon.
+            In Safari, tap Share → Add to Home Screen, then always open GymLog from that icon.
           </p>
         )}
       </CardContent>

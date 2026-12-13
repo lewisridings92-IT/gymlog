@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { completedCardio, deleteCardio, finishCardio, getCardioInProgress, logCardio, setCardioPaused, startCardio } from './cardio'
+import {
+  completedCardio, deleteCardio, finishCardio, getCardioInProgress, importWorkouts, logCardio, setCardioPaused, startCardio,
+} from './cardio'
 import { db } from './db'
 
 beforeEach(async () => {
@@ -45,5 +47,18 @@ describe('cardio sessions', () => {
     const id = await logCardio({ date: '2026-12-14', activity: 'walk', duration_sec: 600 })
     await deleteCardio(id)
     expect(await db.cardio.count()).toBe(0)
+  })
+
+  it('saves imported Apple Health workouts as finished sessions', async () => {
+    const count = await importWorkouts([
+      { start: '2026-12-14T07:30:00.000Z', activity: 'run', duration_sec: 1950, distance_m: 5100, avg_hr: 152, appleType: 'Outdoor Run', strength: false },
+      { start: '2026-12-13T07:30:00.000Z', activity: 'hiit', duration_sec: 900, appleType: 'HIIT', strength: false },
+    ])
+    expect(count).toBe(2)
+    const saved = await completedCardio()
+    expect(saved.find((s) => s.activity === 'run')).toMatchObject({
+      status: 'complete', distance_m: 5100, avg_hr: 152, source: { app: 'apple_health', type: 'Outdoor Run' },
+    })
+    expect(saved.find((s) => s.activity === 'hiit')).not.toHaveProperty('distance_m')
   })
 })

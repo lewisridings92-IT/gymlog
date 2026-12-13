@@ -1,4 +1,5 @@
 import { elapsedSec, pauseTimer, resumeTimer } from '@/lib/cardio'
+import type { ImportedWorkout } from '@/lib/healthImport'
 import { db } from './db'
 import type { CardioActivity, CardioIntervals, CardioSession } from './types'
 
@@ -76,4 +77,20 @@ export async function finishCardio(session: CardioSession, details: CardioDetail
 
 export async function deleteCardio(id: number): Promise<void> {
   await db.cardio.delete(id)
+}
+
+// Saves workouts imported from Apple Health as finished cardio sessions.
+export async function importWorkouts(workouts: ImportedWorkout[]): Promise<number> {
+  const sessions: CardioSession[] = workouts.map((w) => ({
+    date: w.start,
+    activity: w.activity,
+    status: 'complete',
+    duration_sec: w.duration_sec,
+    ...(w.distance_m && { distance_m: w.distance_m }),
+    ...(w.calories && { calories: w.calories }),
+    ...(w.avg_hr && { avg_hr: w.avg_hr }),
+    source: { app: 'apple_health', type: w.appleType },
+  }))
+  await db.cardio.bulkAdd(sessions)
+  return sessions.length
 }

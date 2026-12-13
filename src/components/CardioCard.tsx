@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Plus, Timer } from 'lucide-react'
+import { ChevronRight, Plus, Timer, Watch } from 'lucide-react'
 import { Link } from 'react-router'
 import { ActivityIcon } from '@/components/ActivityIcon'
 import { Button } from '@/components/ui/button'
@@ -69,6 +69,11 @@ export function CardioCard({ planCardio }: { planCardio?: CardioPlan }) {
           render={<Link to={planCardio?.activity ? `/cardio?activity=${planCardio.activity}` : '/cardio'} />}
         >
           <Plus /> Log cardio
+        </Button>
+      )}
+      {!running && (
+        <Button variant="ghost" size="sm" className="mt-1 w-full text-muted-foreground" nativeButton={false} render={<Link to="/cardio/import" />}>
+          <Watch /> Import from Apple Watch
         </Button>
       )}
     </section>

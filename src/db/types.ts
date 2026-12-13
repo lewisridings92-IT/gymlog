@@ -151,6 +151,8 @@ export interface CardioSession {
   timer?: { started_at: string; paused_ms: number; paused_at?: string }
   // The strength day this was a finisher for, if any.
   finisher_for?: string
+  // Set when imported from Apple Health, with Apple's name for the workout.
+  source?: { app: 'apple_health'; type: string }
 }
 
 // An exercise the user added to the library themselves.

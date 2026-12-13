@@ -113,7 +113,15 @@ The app is only for the user, on their **iPhone**. There are no accounts and no 
 - **Plan:** optional `cardio` target on the plan (sessions × minutes, intensity, optional activity; a session counts at 80%+ of the minutes) and optional `finisher` per day. Both are kept through regenerate and customise.
 - **Tip:** hard cardio (effort 7+) within 24 h after, or just before, a leg-dominant day shows an interference tip (Wilson et al. 2012).
 - **History:** cardio is in the session list; Progress has weekly cardio minutes and pace trends.
-- **Not possible as a PWA:** background GPS on iPhone, and Apple Health or Google Fit access.
+- **Not possible as a PWA:** background GPS on iPhone, direct Apple Health or Google Fit access, and Strava, Peloton or Garmin connections (their OAuth needs a server-held secret).
+
+## Apple Watch import (added 2026-12-14)
+
+- **Shortcut route:** an iOS Shortcut (Find Health Samples → Workouts, last 7 days → Repeat → Text JSON → Copy to Clipboard) copies one JSON object per workout; `#/cardio/import` reads the clipboard (or a paste box). It doesn't open a URL, because on iPhone that opens Safari with separate storage, not the home-screen app.
+- **Export route:** the Health app's export.zip (or export.xml) is unzipped in chunks with `fflate` and scanned for `<Workout>` elements (`WorkoutScanner`), so large exports don't need to fit in memory. Reads both the old attribute totals and newer `<WorkoutStatistics>` (distance, active energy, average heart rate).
+- **Parsing is forgiving** about units ("32.5 min", "5.1 km", "3.1 mi", "1464 kJ") and dates (ISO, Apple's "2026-12-14 07:30:00 +0000", Shortcuts' "14 Dec 2026 at 07:30") (`src/lib/healthImport.ts`).
+- **Review before saving:** Apple types are mapped to activities (editable). Duplicates (within 3 minutes of an existing session) are skipped, and strength workouts start unticked. Saved sessions get `source: { app: 'apple_health', type }`.
+- The Shortcut's exact output fields vary by iOS version; the import tolerates missing distance and energy.
 
 ## Build phases
 

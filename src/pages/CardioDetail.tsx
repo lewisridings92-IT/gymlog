@@ -41,6 +41,7 @@ export function CardioDetail() {
           <p className="text-sm text-muted-foreground">
             {new Date(session.date).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
             {session.finisher_for && ` · after ${session.finisher_for}`}
+            {session.source && ' · from Apple Watch'}
           </p>
         </div>
       </header>

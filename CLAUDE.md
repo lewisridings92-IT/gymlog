@@ -8,11 +8,12 @@ Personal strength-training planner and log, used by one person on an iPhone. Reb
 - **PWA** via `vite-plugin-pwa`, installed from Safari with "Add to Home Screen". It must work offline.
 - **Hosting:** GitHub Pages at https://lewisridings92-it.github.io/apexform/ (repo `lewisridings92-IT/apexform`, public). `.github/workflows/deploy.yml` lints, tests, builds and deploys on every push to `main`. The build sets `base` from the `GITHUB_PAGES` env var (see `vite.config.ts`). Routing uses hash routes (`#/plan`) so refreshes never 404.
 - **Plan generator:** rules only, deterministic, runs in the browser, with unit tests.
+- **Guides:** every user-facing change also updates `README.md` (the user guide), `PLAN.md` (design notes), this file if commands or decisions change, and the shareable plain-text instructions outside the repo at `C:\Users\lewis\Desktop\ApexForm - How to install.txt`.
 - **Data safety:** keep the Export/Import JSON backup working for every table. Schema changes need a new `db.version(n)` with an upgrade in `src/db/db.ts`; never edit an existing version.
 
 ## Stack
 
-React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (base-nova style, Base UI primitives, `cn` from the `cn` package), lucide icons, Dexie and `dexie-react-hooks`, React Router (hash router), Vitest with `fake-indexeddb`, Playwright for end-to-end tests. Recharts for charts (colours as `--series-*` tokens in `src/index.css`).
+React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (base-nova style, Base UI primitives, `cn` from the `cn` package), lucide icons, Dexie and `dexie-react-hooks`, React Router (hash router), Vitest with `fake-indexeddb`, Playwright for end-to-end tests. Recharts for charts (colours as `--series-*` tokens in `src/index.css`). `fflate` to read the Apple Health export zip.
 
 ## Layout
 

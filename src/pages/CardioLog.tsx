@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ClipboardPen, Play, Timer } from 'lucide-react'
+import { ClipboardPen, Play, Timer, Watch } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ActivityIcon } from '@/components/ActivityIcon'
 import { CardioForm } from '@/components/CardioForm'
 import { NumberField } from '@/components/NumberField'
@@ -45,6 +45,10 @@ export function CardioLog() {
         title="Cardio"
         subtitle={finisherFor ? `Finisher after ${finisherFor}` : 'Log a session you have done, or time one now.'}
       />
+
+      <Button variant="outline" className="mb-4 w-full" nativeButton={false} render={<Link to="/cardio/import" />}>
+        <Watch /> Import from Apple Watch
+      </Button>
 
       {running && (
         <Button className="mb-4 w-full" onClick={() => navigate('/cardio/live')}>

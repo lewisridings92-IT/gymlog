@@ -170,7 +170,32 @@ On the **Plan** tab:
 
 Cardio never changes **Next up**, so a run doesn't skip your next strength day. Targets and finishers are kept when your plan is regenerated or customised.
 
-> A phone web app can't track GPS with the screen locked, or read Apple Health or Google Fit. For outdoor runs, record them on your watch or in Strava and type in the time and distance here.
+### Importing from Apple Watch
+
+Workouts recorded on your Apple Watch can be brought in from Apple Health, so you don't have to type them. Tap **Import from Apple Watch** on Home (in the cardio card) or on the Cardio page.
+
+**Recent workouts, with a Shortcut.** Apple doesn't let websites read Health directly, so a Shortcut in Apple's Shortcuts app copies your recent workouts and ApexForm pastes them.
+
+1. Set up the Shortcut once. The steps are under **Set up the Shortcut (once)** on the import page:
+   1. Create a Shortcut called *Send workouts to ApexForm*.
+   2. Add **Find Health Samples** with type **Workouts**, start date in the last 7 days.
+   3. Add **Repeat with Each**, and inside it a **Text** action that writes each workout's type, start date (ISO 8601), duration, distance and energy.
+   4. After the repeat, add **Copy to Clipboard** with *Repeat Results*.
+2. Each time: run the Shortcut, open ApexForm from your home screen, and tap **Paste workouts**. If your phone blocks the paste, tap **Paste by hand instead**, then touch and hold in the box and tap Paste.
+
+The exact names of the Shortcut's options can differ a little between iOS versions. If Distance or Energy isn't offered for workouts, leave them out; time and type are enough.
+
+**Your history, from the Health export.** In the Health app, tap your picture (top right), then **Export All Health Data**, and save the file to Files. In ApexForm, tap **Choose export file** and pick it (the zip, or the export.xml inside it). Large exports take a minute or two to read; the file is read on your phone and never uploaded.
+
+**Before anything is saved**, you see a list of the workouts found:
+
+- Each workout is matched to an activity (Outdoor Run → Running, Indoor Cycle → Cycling, Rower → Rowing, Hiking → Walking, HIIT, and so on; anything else → Other). Change it with **Save as** if needed.
+- Workouts already in ApexForm, starting within 3 minutes of one you have, show **Already in ApexForm** and are skipped. So it's fine to run the Shortcut every few days.
+- Strength workouts recorded on the watch start unticked, because you log those in ApexForm. Tick one to import it as cardio anyway.
+
+Imported sessions show **from Apple Watch** on their detail page.
+
+> A phone web app can't track GPS with the screen locked, or connect to Strava, Peloton or Garmin accounts directly. For workouts not on your Apple Watch, type in the time and distance.
 
 ## History and progress
 

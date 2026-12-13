@@ -5,7 +5,7 @@ import {
 } from './healthImport'
 
 describe('workout types', () => {
-  it('maps Apple names from the export and from Shortcuts', () => {
+  it('maps Apple workout names', () => {
     expect(mapAppleType('HKWorkoutActivityTypeRunning')).toBe('run')
     expect(mapAppleType('Outdoor Run')).toBe('run')
     expect(mapAppleType('Indoor Cycle')).toBe('cycle')
@@ -52,7 +52,7 @@ describe('values with units', () => {
     expect(parseCalories('Cal')).toBeNull()
   })
 
-  it('reads dates from the export, Shortcuts and ISO', () => {
+  it('reads dates from the export, written out and ISO', () => {
     expect(parseDate('2026-12-14 07:30:00 +0000')).toBe('2026-12-14T07:30:00.000Z')
     expect(parseDate('2026-06-14 07:30:00 +0100')).toBe('2026-06-14T06:30:00.000Z')
     expect(parseDate('2026-12-14T07:30:00Z')).toBe('2026-12-14T07:30:00.000Z')

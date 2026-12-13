@@ -97,11 +97,11 @@ export function parseDate(value: unknown): string | null {
   const t = value.trim()
   const apple = t.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})$/)
   if (apple) return new Date(`${apple[1]}T${apple[2]}${apple[3]}:${apple[4]}`).toISOString()
-  const shortcut = t.match(/^(\d{1,2}) ([A-Za-z]+),? (\d{4})(?:,? (?:at )?(\d{1,2}):(\d{2})(?::(\d{2}))?)?/)
-  if (shortcut) {
-    const month = MONTHS.indexOf(shortcut[2].slice(0, 3).toLowerCase())
+  const written = t.match(/^(\d{1,2}) ([A-Za-z]+),? (\d{4})(?:,? (?:at )?(\d{1,2}):(\d{2})(?::(\d{2}))?)?/)
+  if (written) {
+    const month = MONTHS.indexOf(written[2].slice(0, 3).toLowerCase())
     if (month >= 0) {
-      const d = new Date(Number(shortcut[3]), month, Number(shortcut[1]), Number(shortcut[4] ?? 0), Number(shortcut[5] ?? 0), Number(shortcut[6] ?? 0))
+      const d = new Date(Number(written[3]), month, Number(written[1]), Number(written[4] ?? 0), Number(written[5] ?? 0), Number(written[6] ?? 0))
       return d.toISOString()
     }
   }

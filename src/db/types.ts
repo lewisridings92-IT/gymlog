@@ -65,6 +65,8 @@ export interface WorkoutPlan {
   source?: 'generated' | 'custom'
   // As PlanDay.generated_name, for a renamed generated plan.
   generated_name?: string
+  // When the current training block started, if restarted since created_at.
+  block_started_at?: string
   days: PlanDay[]
 }
 
@@ -82,6 +84,9 @@ export interface LoggedExercise {
   target_reps: string
   target_rir: string
   target_rest?: string // e.g. "2-3 min"; drives the rest timer
+  // The planned exercise, if this one was swapped in during the session.
+  swapped_from?: string
+  note?: string // e.g. "seat on 4"; shown the next time this exercise comes up
   sets: LoggedSet[]
 }
 
@@ -92,7 +97,20 @@ export interface WorkoutLog {
   duration_min: number
   // in_progress logs are saved after every set so a session survives a reload
   status: 'in_progress' | 'complete'
+  // Set when the session was started in a deload week.
+  deload?: boolean
+  note?: string // how the session went
   exercises: LoggedExercise[]
+}
+
+// An exercise the user added to the library themselves.
+export interface CustomExercise {
+  id?: number
+  name: string
+  muscle_group: MuscleGroup
+  equipment: Equipment
+  compound: boolean
+  timed?: boolean // done for time (seconds) rather than reps
 }
 
 // Small key/value store for app state such as the last backup time.

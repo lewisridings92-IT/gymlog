@@ -1,20 +1,20 @@
 import { createHashRouter, RouterProvider } from 'react-router'
+import { CustomExerciseSync } from './components/CustomExerciseSync'
 import { Layout } from './components/Layout'
 import { RouteError } from './components/RouteError'
-import { Anchors } from './pages/Anchors'
 import { Dashboard } from './pages/Dashboard'
-import { History } from './pages/History'
-import { Onboarding } from './pages/Onboarding'
 import { Plan } from './pages/Plan'
-import { PlanBuilder } from './pages/PlanBuilder'
-import { SessionDetail } from './pages/SessionDetail'
-import { Settings } from './pages/Settings'
-import { Start } from './pages/Start'
 import { Workout } from './pages/Workout'
 
-// Hash routes (#/plan) so GitHub Pages never 404s on a page refresh.
+// Home, Plan and the workout logger load with the app. Other screens load the
+// first time they are opened (the service worker still caches them all for
+// offline use), which keeps the first download small.
 const router = createHashRouter([
-  { path: 'onboarding', element: <Onboarding />, errorElement: <RouteError /> },
+  {
+    path: 'onboarding',
+    lazy: async () => ({ Component: (await import('./pages/Onboarding')).Onboarding }),
+    errorElement: <RouteError />,
+  },
   {
     // Sends the user to onboarding until a profile is saved.
     element: <Layout />,
@@ -22,20 +22,25 @@ const router = createHashRouter([
     children: [
       { index: true, element: <Dashboard /> },
       // After onboarding: generate a plan or build your own.
-      { path: 'start', element: <Start /> },
-      { path: 'anchors', element: <Anchors /> },
+      { path: 'start', lazy: async () => ({ Component: (await import('./pages/Start')).Start }) },
+      { path: 'anchors', lazy: async () => ({ Component: (await import('./pages/Anchors')).Anchors }) },
       { path: 'plan', element: <Plan /> },
       // ?from=active edits (or customises) the active plan instead of starting blank.
-      { path: 'plan/build', element: <PlanBuilder /> },
+      { path: 'plan/build', lazy: async () => ({ Component: (await import('./pages/PlanBuilder')).PlanBuilder }) },
       // Without a day index it resumes the unfinished session.
       { path: 'workout/:dayIndex?', element: <Workout /> },
-      { path: 'history', element: <History /> },
-      { path: 'history/:id', element: <SessionDetail /> },
-      { path: 'settings', element: <Settings /> },
+      { path: 'history', lazy: async () => ({ Component: (await import('./pages/History')).History }) },
+      { path: 'history/:id', lazy: async () => ({ Component: (await import('./pages/SessionDetail')).SessionDetail }) },
+      { path: 'settings', lazy: async () => ({ Component: (await import('./pages/Settings')).Settings }) },
     ],
   },
 ])
 
+// Hash routes (#/plan) so GitHub Pages never 404s on a page refresh.
 export default function App() {
-  return <RouterProvider router={router} />
+  return (
+    <CustomExerciseSync>
+      <RouterProvider router={router} />
+    </CustomExerciseSync>
+  )
 }

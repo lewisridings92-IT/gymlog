@@ -57,10 +57,11 @@ export function move<T>(items: T[], index: number, by: -1 | 1): T[] {
 }
 
 // "Chest, Back & Shoulders": the day's muscles in the order they are trained.
+// Busy days list the first three, e.g. "Chest, Back, Shoulders +3".
 export function autoFocus(exercises: PlanExercise[]): string {
   const muscles = [...new Set(exercises.map((e) => e.muscle_group))] as MuscleGroup[]
   if (muscles.length === 0) return ''
-  if (muscles.length > 4) return 'Full body'
+  if (muscles.length > 4) return `${muscles.slice(0, 3).join(', ')} +${muscles.length - 3}`
   if (muscles.length === 1) return muscles[0]
   return `${muscles.slice(0, -1).join(', ')} & ${muscles[muscles.length - 1]}`
 }

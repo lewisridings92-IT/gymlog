@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import {
-  addSet, buildSessionLog, discardSession, exerciseHint, finishSession, getInProgress, personalRecords,
-  removeLastSet, sessionStats, startSession, updateSet,
+  addSet, buildSessionLog, discardSession, exerciseHint, finishSession, getInProgress, lastNote, personalRecords,
+  removeLastSet, sessionStats, setExerciseNote, setSessionNote, startSession, swapExercise, updateSet,
 } from './sessions'
 import type { PlanDay, WorkoutLog } from './types'
 
@@ -38,6 +38,69 @@ describe('buildSessionLog', () => {
   it('prefills the suggested weight from the last session', () => {
     const log = buildSessionLog(day, [past('2026-10-06', [[100, 10], [100, 10], [100, 10]])])
     expect(log.exercises[0].sets[0].weight).toBe(105)
+  })
+})
+
+describe('deload sessions', () => {
+  it('halves the sets and lightens the weights', () => {
+    const log = buildSessionLog(day, [past('2026-10-06', [[100, 6], [100, 6], [100, 6]])], new Date(), { deload: true })
+    expect(log.deload).toBe(true)
+    expect(log.exercises[0].sets).toHaveLength(2)
+    expect(log.exercises[0].sets[0].weight).toBe(90)
+    expect(log.exercises[1].sets).toHaveLength(1)
+  })
+})
+
+describe('swapping an exercise', () => {
+  const session = () => buildSessionLog(day, [])
+
+  it('keeps the planned targets and takes weights from the new exercise history', () => {
+    const logs = [{ ...past('2026-10-06', []), exercises: [{
+      name: 'Hack Squat', muscle_group: 'Quads' as const, target_sets: 3, target_reps: '6-10', target_rir: '1-2',
+      sets: [{ weight: 140, reps: 8, completed: true }],
+    }] }]
+    const swapped = swapExercise(session(), 0, 'Hack Squat', logs).exercises[0]
+    expect(swapped).toMatchObject({
+      name: 'Hack Squat', swapped_from: 'Back Squat', target_sets: 3, target_reps: '6-10', target_rest: '2-3 min',
+    })
+    expect(swapped.sets).toHaveLength(3)
+    expect(swapped.sets[0].weight).toBe(140)
+  })
+
+  it('remembers the planned exercise across swaps and forgets it when swapped back', () => {
+    const twice = swapExercise(swapExercise(session(), 0, 'Hack Squat', []), 0, 'Leg Press', [])
+    expect(twice.exercises[0].swapped_from).toBe('Back Squat')
+    expect(swapExercise(twice, 0, 'Back Squat', []).exercises[0]).not.toHaveProperty('swapped_from')
+  })
+
+  it('switches to a seconds target when swapping to a timed exercise', () => {
+    expect(swapExercise(session(), 1, 'Plank', []).exercises[1].target_reps).toBe('30-45 s')
+  })
+
+  it('ignores unknown exercises', () => {
+    const log = session()
+    expect(swapExercise(log, 0, 'Nope', [])).toBe(log)
+  })
+})
+
+describe('notes', () => {
+  it('stores notes and drops empty ones', () => {
+    let log = buildSessionLog(day, [])
+    log = setSessionNote(setExerciseNote(log, 0, 'seat on 4') as WorkoutLog, 'felt strong') as WorkoutLog
+    expect(log.note).toBe('felt strong')
+    expect(log.exercises[0].note).toBe('seat on 4')
+    expect(setExerciseNote(log as WorkoutLog, 0, '  ').exercises[0]).not.toHaveProperty('note')
+    expect(setSessionNote(log as WorkoutLog, '')).not.toHaveProperty('note')
+  })
+
+  it('finds the most recent note for an exercise', () => {
+    const withNote = (date: string, note?: string): WorkoutLog => {
+      const l = past(date, [[100, 5]])
+      return { ...l, exercises: [{ ...l.exercises[0], ...(note && { note }) }] }
+    }
+    expect(lastNote('Back Squat', [withNote('2026-10-01', 'old'), withNote('2026-10-05', 'belt on'), withNote('2026-10-07')]))
+      .toBe('belt on')
+    expect(lastNote('Back Squat', [withNote('2026-10-01')])).toBeNull()
   })
 })
 

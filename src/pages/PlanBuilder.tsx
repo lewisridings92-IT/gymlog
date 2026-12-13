@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, Copy, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ExercisePicker } from '@/components/ExercisePicker'
@@ -15,6 +15,8 @@ import {
   PLAN_DRAFT_KEY, REST_OPTIONS, RIR_OPTIONS, validateDraft,
 } from '@/lib/customPlan'
 import { estimateDayMinutes, prescribeExercise } from '@/lib/generator/generate'
+import { TEMPLATES, templateDays } from '@/lib/templates'
+import { showToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 // Unsaved work is kept in the settings table so it survives the app being
@@ -94,9 +96,37 @@ export function PlanBuilder() {
     else if (open === index + by) setOpen(index)
   }
 
+  // Changes that throw work away can be undone from the message they show.
+  function withUndo(text: string, change: (d: CustomPlanDraft) => CustomPlanDraft) {
+    const before = draft!
+    setDraft(change(before))
+    showToast({ text, action: { label: 'Undo', run: () => setDraft(before) } })
+  }
+
   function removeDay(index: number) {
-    setDraft((d) => d && { ...d, days: d.days.filter((_, i) => i !== index) })
+    withUndo(`Removed ${draft!.days[index].day_name || `Day ${index + 1}`}`, (d) => ({ ...d, days: d.days.filter((_, i) => i !== index) }))
     setOpen(null)
+    setPicking(null)
+  }
+
+  // Inserts a copy straight after the day, with a name of its own.
+  function duplicateDay(index: number) {
+    const days = draft!.days
+    const base = days[index].day_name.trim() || `Day ${index + 1}`
+    const taken = new Set(days.map((d) => d.day_name.trim().toLowerCase()))
+    let name = `${base} copy`
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} copy ${n}`
+    const copy: PlanDay = { ...days[index], day_name: name, exercises: days[index].exercises.map((e) => ({ ...e })) }
+    setDraft({ ...draft!, days: [...days.slice(0, index + 1), copy, ...days.slice(index + 1)] })
+    setOpen(index + 1)
+    setPicking(null)
+  }
+
+  function applyTemplate(id: string) {
+    const template = TEMPLATES.find((t) => t.id === id)
+    if (!template) return
+    withUndo(`Started from ${template.name}`, (d) => ({ ...d, days: templateDays(template, profile!.equipment, goal) }))
+    setOpen(0)
     setPicking(null)
   }
 
@@ -154,6 +184,26 @@ export function PlanBuilder() {
         </div>
       )}
 
+      {from === 'scratch' && (
+        <div className="mb-4">
+          <span className="mb-1.5 block text-sm font-medium">Start from a template</span>
+          <div className="grid grid-cols-3 gap-2">
+            {TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => applyTemplate(t.id)}
+                className="rounded-xl border border-border bg-card px-2 py-2 text-left hover:border-primary"
+              >
+                <span className="block text-sm font-medium">{t.name}</span>
+                <span className="block text-xs text-muted-foreground">{t.description}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">Or fill in the days below yourself. Exercises are matched to your equipment.</p>
+        </div>
+      )}
+
       <label className="mb-4 block">
         <span className="mb-1.5 block text-sm font-medium">Plan name</span>
         <input
@@ -183,6 +233,7 @@ export function PlanBuilder() {
             onChange={(change) => updateDay(i, change)}
             onMove={(by) => moveDay(i, by)}
             onRemove={() => removeDay(i)}
+            onDuplicate={draft.days.length < MAX_DAYS ? () => duplicateDay(i) : undefined}
           />
         ))}
       </div>
@@ -215,7 +266,7 @@ export function PlanBuilder() {
 }
 
 function DayEditor({
-  day, index, count, goal, equipment, open, picking, onPicking, onToggle, onChange, onMove, onRemove,
+  day, index, count, goal, equipment, open, picking, onPicking, onToggle, onChange, onMove, onRemove, onDuplicate,
 }: {
   day: PlanDay
   index: number
@@ -229,6 +280,7 @@ function DayEditor({
   onChange: (change: (day: PlanDay) => PlanDay) => void
   onMove: (by: -1 | 1) => void
   onRemove: () => void
+  onDuplicate?: () => void
 }) {
   const names = day.exercises.map((e) => e.name)
   const minutes = day.exercises.length ? estimateDayMinutes(day) : 0
@@ -290,7 +342,11 @@ function DayEditor({
                 last={i === day.exercises.length - 1}
                 onChange={(patch) => updateExercise(i, patch)}
                 onMove={(by) => onChange((d) => ({ ...d, exercises: move(d.exercises, i, by) }))}
-                onRemove={() => onChange((d) => ({ ...d, exercises: d.exercises.filter((_, j) => j !== i) }))}
+                onRemove={() => {
+                  const before = day
+                  onChange((d) => ({ ...d, exercises: d.exercises.filter((_, j) => j !== i) }))
+                  showToast({ text: `Removed ${ex.name}`, action: { label: 'Undo', run: () => onChange(() => before) } })
+                }}
               />
             ))}
           </ol>
@@ -314,14 +370,19 @@ function DayEditor({
           )}
 
           <div className="flex items-center gap-1 p-3">
-            <Button variant="ghost" size="sm" disabled={index === 0} onClick={() => onMove(-1)}>
+            {/* Icons only, so the row fits on a phone screen. */}
+            <Button variant="ghost" size="icon-sm" aria-label="Move day up" disabled={index === 0} onClick={() => onMove(-1)}>
               <ChevronUp />
-              Move up
             </Button>
-            <Button variant="ghost" size="sm" disabled={index === count - 1} onClick={() => onMove(1)}>
+            <Button variant="ghost" size="icon-sm" aria-label="Move day down" disabled={index === count - 1} onClick={() => onMove(1)}>
               <ChevronDown />
-              Move down
             </Button>
+            {onDuplicate && (
+              <Button variant="ghost" size="sm" onClick={onDuplicate}>
+                <Copy />
+                Duplicate
+              </Button>
+            )}
             <span className="flex-1" />
             {count > 1 && (
               <Button variant="ghost" size="sm" className="text-destructive" onClick={onRemove}>

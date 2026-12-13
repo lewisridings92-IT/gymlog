@@ -1,7 +1,8 @@
 import { Pencil } from 'lucide-react'
 import { NameField } from '@/components/NameField'
 import { Button } from '@/components/ui/button'
-import { renamePlanDay } from '@/db/plans'
+import { showToast } from '@/lib/toast'
+import { countSessionsNamed, renamePlanDay, renameSessions } from '@/db/plans'
 import { MAX_DAY_NAME } from '@/lib/planNames'
 import { cn } from '@/lib/utils'
 
@@ -38,8 +39,29 @@ export function DayNameField({
       value={name}
       maxLength={MAX_DAY_NAME}
       autoFocus
-      onSave={(next) => renamePlanDay(planId, index, next)}
+      onSave={async (next) => {
+        await renamePlanDay(planId, index, next)
+        await offerToRenameSessions(name, next.trim())
+      }}
       onDone={onDone}
     />
   )
+}
+
+// Past sessions keep the name they were logged under. Offer to rename them so
+// History stays tidy and Next up keeps track of where you are.
+async function offerToRenameSessions(from: string, to: string): Promise<void> {
+  const count = await countSessionsNamed(from)
+  if (!count) return
+  showToast({
+    text: `Rename ${count} past ${count === 1 ? 'session' : 'sessions'} from "${from}" too?`,
+    duration: 10_000,
+    action: {
+      label: 'Rename',
+      run: async () => {
+        await renameSessions(from, to)
+        showToast({ text: 'Past sessions renamed', duration: 3000 })
+      },
+    },
+  })
 }

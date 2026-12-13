@@ -4,7 +4,7 @@ import { replaceAnchors } from './anchors'
 import { db } from './db'
 import {
   addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, recentLogs, refreshGeneratedPlan, removePlanExercise,
-  renameActivePlan, renamePlanDay, saveCustomPlan,
+  countSessionsNamed, renameActivePlan, renamePlanDay, renameSessions, restartBlock, restorePlanExercise, saveCustomPlan,
 } from './plans'
 import { saveProfile } from './profile'
 
@@ -145,6 +145,37 @@ describe('plans', () => {
       expect((await getActivePlan())!.days[0]).toMatchObject({ day_name: 'Shoulders' })
       expect((await getActivePlan())!.days[0]).not.toHaveProperty('generated_name')
     })
+  })
+
+  it('puts a removed exercise back where it was', async () => {
+    await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+    const plan = await generateAndSavePlan()
+    const names = plan.days[0].exercises.map((e) => e.name)
+    const removed = await removePlanExercise(plan.id!, 0, names[1])
+    expect(removed).toMatchObject({ at: 1, exercise: { name: names[1] } })
+    await restorePlanExercise(plan.id!, 0, removed!.exercise, removed!.at)
+    expect((await getActivePlan())!.days[0].exercises.map((e) => e.name)).toEqual(names)
+    // Restoring twice doesn't duplicate it.
+    await restorePlanExercise(plan.id!, 0, removed!.exercise, removed!.at)
+    expect((await getActivePlan())!.days[0].exercises).toHaveLength(names.length)
+  })
+
+  it('restarts the training block', async () => {
+    await saveProfile({ ...DEFAULT_PROFILE, onboarding_complete: true })
+    const plan = await generateAndSavePlan()
+    await restartBlock(plan.id!, new Date('2027-01-04T08:00:00Z'))
+    expect((await getActivePlan())!.block_started_at).toBe('2027-01-04T08:00:00.000Z')
+  })
+
+  it('counts and renames past sessions logged under a day name', async () => {
+    await db.logs.bulkAdd([
+      { date: '2026-12-01', day_name: 'Pull A', duration_min: 60, status: 'complete', exercises: [] },
+      { date: '2026-12-04', day_name: 'Pull A', duration_min: 60, status: 'complete', exercises: [] },
+      { date: '2026-12-05', day_name: 'Legs A', duration_min: 60, status: 'complete', exercises: [] },
+    ])
+    expect(await countSessionsNamed('Pull A')).toBe(2)
+    expect(await renameSessions('Pull A', 'Pull')).toBe(2)
+    expect((await db.logs.toArray()).map((l) => l.day_name)).toEqual(['Pull', 'Pull', 'Legs A'])
   })
 
   it('returns recent completed logs, newest first', async () => {

@@ -4,7 +4,7 @@ import { carryOverNames, renameDay, renamePlan, validateDayName, validatePlanNam
 import { getAnchors } from './anchors'
 import { db } from './db'
 import { getProfile } from './profile'
-import type { PlanDay, WorkoutLog, WorkoutPlan } from './types'
+import type { PlanDay, PlanExercise, WorkoutLog, WorkoutPlan } from './types'
 
 // The number of recent sessions used when regenerating (as in the Base44 app).
 export const RECENT_LOGS = 6
@@ -90,8 +90,41 @@ export async function addPlanExercise(planId: number, dayIndex: number, name: st
   })
 }
 
-export async function removePlanExercise(planId: number, dayIndex: number, name: string): Promise<void> {
-  await updateDay(planId, dayIndex, (day) => removeExerciseFromDay(day, name))
+// Returns what was removed and where, so it can be put back (Undo).
+export async function removePlanExercise(
+  planId: number, dayIndex: number, name: string,
+): Promise<{ exercise: PlanExercise; at: number } | null> {
+  let removed: { exercise: PlanExercise; at: number } | null = null
+  await updateDay(planId, dayIndex, (day) => {
+    const at = day.exercises.findIndex((e) => e.name === name)
+    if (at >= 0) removed = { exercise: day.exercises[at], at }
+    return removeExerciseFromDay(day, name)
+  })
+  return removed
+}
+
+export async function restorePlanExercise(planId: number, dayIndex: number, exercise: PlanExercise, at: number): Promise<void> {
+  await updateDay(planId, dayIndex, (day) => {
+    if (day.exercises.some((e) => e.name === exercise.name)) return day
+    const exercises = [...day.exercises]
+    exercises.splice(Math.min(at, exercises.length), 0, exercise)
+    return { ...day, exercises }
+  })
+}
+
+// Starts a new training block today without changing the plan.
+export async function restartBlock(planId: number, now = new Date()): Promise<void> {
+  await db.plans.update(planId, { block_started_at: now.toISOString() })
+}
+
+// Finished sessions logged under a day name, e.g. before the day was renamed.
+export async function countSessionsNamed(name: string): Promise<number> {
+  return db.logs.filter((l) => l.status === 'complete' && l.day_name === name).count()
+}
+
+// Renames past sessions so History and Next up follow a renamed day.
+export async function renameSessions(from: string, to: string): Promise<number> {
+  return db.logs.filter((l) => l.day_name === from).modify({ day_name: to })
 }
 
 // Renames a day of the active plan. Throws with a message if the name can't be used.

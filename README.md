@@ -88,7 +88,14 @@ You can rename any plan, generated or your own, at any time:
 - **Plan name:** tap the **pencil** next to the plan's name on the Plan tab, type the new name and press **Return** (or tap away).
 - **Day names**, e.g. *Upper*, *Lower*, *Push*: tap the **pencil** to the left of any day, on **Home** or the **Plan** tab. Type the new name and press **Return** (or tap away). **Escape** cancels. Each day needs its own name.
 
-Names you give a generated plan are **kept when it's regenerated** (including after editing your profile), as long as the new plan still has the matching day. Past sessions in History keep the name they were logged under.
+Names you give a generated plan are **kept when it's regenerated** (including after editing your profile), as long as the new plan still has the matching day. Past sessions in History keep the name they were logged under, but after a rename you're offered **Rename** to update them too. Do it so **Next up** keeps track of where you are.
+
+### Training blocks and deloads
+
+Your plan runs in **blocks**, 6 weeks by default (change it in **Settings → Training blocks**, 4–8 weeks). Home and the Plan tab show where you are, e.g. **Week 3 of 6**.
+
+- The **last week is a deload**: when you start a session that week, sets are halved and weights are about 10% lighter, so you recover before the next block. You can add sets back if you feel fresh.
+- When the block is over, Home says so. Tap **Start new block** on the Plan tab (or regenerate your plan) to begin the next one. **Restart** on the Plan tab starts a block again from today.
 
 ### Regenerating
 
@@ -102,11 +109,15 @@ A new plan is built automatically when you save anchor lifts or edit your profil
 Open it from **Plan → Create a new plan from scratch**, **Settings → Create my own plan**, or during setup. To change a generated plan instead of starting blank, use **Plan → Customise this plan**.
 
 - **Plan name:** anything you like.
-- **Days:** starts with one day per training day in your profile. Use **Add day** (up to 7), and **Move up**, **Move down** or **Remove day** inside each day. Give each day a name, e.g. *Push*. The focus line is optional; if you leave it blank, it's filled in from the muscles you train, e.g. *Chest, Shoulders & Triceps*.
+- **Days:** starts with one day per training day in your profile. Use **Add day** (up to 7). Inside each day, the **arrows** move it up or down, **Duplicate** copies it (handy for Upper A and Upper B), and **Remove day** deletes it (with **Undo**). Give each day a name, e.g. *Push*. The focus line is optional; if you leave it blank, it's filled in from the muscles you train, e.g. *Chest, Shoulders & Triceps*.
 - **Exercises:** tap **Add exercise** to pick from the library, by muscle group or by searching. New exercises get suggested sets, reps, RIR and rest for your goal. Change any of them, reorder with the arrows, or remove with the bin.
+- **Start from a template** (when building from scratch): **Full body**, **Upper / Lower** or **Push / Pull / Legs** fill in the days for you. Exercises are matched to your equipment, so a dumbbell-only gym gets dumbbell versions. Tap **Undo** if you'd rather go back.
+- **Can't find an exercise?** At the bottom of any exercise list, tap **Can't find it? Create your own**. Give it a name, muscle group, equipment and type, and it's added to your library (marked *Yours*). Manage them in **Settings → My exercises**.
 - Tap **Save plan**. It becomes your current plan. Your old plan is kept in your backups but no longer shown.
 
 Unsaved changes are kept if you leave the app mid-build. Next time you open the builder you'll see **Your unsaved changes were restored**, with a **Start over** button.
+
+Removing an exercise on the Plan tab (in a day's **Edit** mode) shows **Removed … · Undo** for a few seconds, in case you tapped by mistake.
 
 **Your own plan is never replaced automatically.** Editing your profile leaves it alone. Use **Edit plan** on the Plan tab to change it. Generating a plan (from the Plan tab, Settings, or by saving anchor lifts) replaces it, but only after you tap a second time to confirm.
 
@@ -114,7 +125,7 @@ Unsaved changes are kept if you leave the app mid-build. Next time you open the 
 
 ## Logging a workout
 
-1. On **Home**, tap **Start** on a training day. You can also open a day on the **Plan** tab and tap **Start this session**.
+1. On **Home**, tap **Next up**: the day after the last one you finished, going round your plan in order. Or tap **Start** on any day (the next one is marked **Next**), or open a day on the **Plan** tab and tap **Start this session**.
 2. Each exercise shows its targets, plus a hint from last time, e.g. *"Last time: 100 kg × 8. Aim for more reps at the same weight."*
 3. For each set:
    - **Weight** is filled in from your last session, plus any suggested increase. Tap to change it.
@@ -122,7 +133,12 @@ Unsaved changes are kept if you leave the app mid-build. Next time you open the 
    - Holds and carries, such as Plank, are logged in seconds.
 4. Ticking a set starts the **rest timer** at the bottom. Use **+30s**, **−15s** or **Skip**. It keeps correct time even if your phone locks.
 5. Use **Add set** or **Remove set** under an exercise if you do more or fewer sets than planned.
-6. Tap **Finish** when you're done. You'll see your time, sets, volume and any **new personal bests**.
+6. Each exercise has three buttons under its name:
+   - **Swap:** machine taken or something hurts? Pick a stand-in, with the same muscle and movement first. The planned sets, reps and rest stay; the weight comes from the new exercise's history. **Choose another** opens the full library. Your plan itself isn't changed.
+   - **Warm-up & plates** (barbell and EZ-bar lifts): enter your working weight in set 1 to see warm-up sets (e.g. bar × 10, 50 kg × 5, 70 kg × 3, 85 kg × 2) and **which plates to load on each side**.
+   - **Add note:** e.g. *seat on 4* or *left shoulder niggly*. Next time you do that exercise, the note is shown as **Last time: …**.
+7. Add **Session notes** at the bottom for how the session went.
+8. Tap **Finish** when you're done. You'll see your time, sets, volume and any **new personal bests**.
 
 **Nothing is lost if you leave mid-workout.** Every tap is saved immediately. Reopen the app and tap **Resume** on Home. You can only have one unfinished session at a time. If you start a different day, you'll be asked whether to resume the old one or discard it.
 
@@ -134,7 +150,7 @@ To throw a session away, tap **Discard session** at the bottom of the workout an
 
 ### Sessions
 
-The **History → Sessions** tab lists every finished workout. Tap one to see every set, any personal bests from that day, or to **delete** it.
+The **History → Sessions** tab lists every finished workout. Tap one to see every set, your notes, any swaps, any personal bests from that day, or to **delete** it.
 
 ### Progress
 
@@ -198,6 +214,8 @@ Damaged files, files from other apps, and backups from a newer version of the ap
 | **Backup** | Export a backup, restore from one, and see when you last backed up |
 | **Device storage** | Shows whether the app was opened from the home screen and whether its data is protected from being cleared. Both should say **Yes** |
 | **Training profile** | **Edit profile** (rebuilds a generated plan; your own plan is kept), **Edit anchor lifts**, **Create my own plan**, **Regenerate plan from recent sessions** (shown as **Replace my plan with a generated one** when you're using your own plan) |
+| **Training blocks** | **Block length**, 4–8 weeks. The last week of each block is a deload |
+| **My exercises** | Exercises you added to the library. **Remove** takes one out of the library; plans and past sessions that use it keep it |
 | **Danger zone** | **Reset everything** permanently deletes all your data and returns to setup. It shows how many sessions would be lost and asks you to confirm. **Back up first.** |
 
 ---
@@ -231,8 +249,9 @@ This is a React + TypeScript web app with no backend. It's built with Vite, Tail
 npm install
 npm run dev      # local dev server at http://localhost:5173 (includes sample-data tools in Settings)
 npm test         # unit tests
+npm run e2e      # end-to-end tests in an emulated iPhone and Android phone (Playwright)
 npm run lint
 npm run build
 ```
 
-Pushing to `main` lints, tests, builds and deploys to GitHub Pages through `.github/workflows/deploy.yml`.
+Pushing to `main` lints, runs the unit and end-to-end tests, builds and deploys to GitHub Pages through `.github/workflows/deploy.yml`. The first time, install the test browsers with `npx playwright install chromium webkit`.

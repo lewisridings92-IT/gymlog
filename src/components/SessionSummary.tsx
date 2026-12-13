@@ -42,9 +42,18 @@ export function SessionSummary({
         </Card>
       )}
 
+      {log.note && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Notes</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm whitespace-pre-line text-muted-foreground">{log.note}</CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
-          <CardTitle>Exercises</CardTitle>
+          <CardTitle>Exercises{log.deload ? ' · deload week' : ''}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           {done.length === 0 && <p className="text-muted-foreground">No sets were completed.</p>}
@@ -68,6 +77,8 @@ export function SessionSummary({
                       .join(' · ')}
                   </div>
                 )}
+                {detailed && ex.swapped_from && <div className="text-xs text-muted-foreground">Swapped in for {ex.swapped_from}</div>}
+                {detailed && ex.note && <div className="text-xs text-muted-foreground italic">“{ex.note}”</div>}
               </div>
             )
           })}

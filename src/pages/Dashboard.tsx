@@ -7,14 +7,15 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { backupDue, daysSince, lastBackupAt } from '@/db/backup'
-import { db } from '@/db/db'
+import { db, getSetting } from '@/db/db'
 import { generateAndSavePlan, getActivePlan } from '@/db/plans'
 import { getProfile } from '@/db/profile'
 import { getInProgress } from '@/db/sessions'
 import { estimateDayMinutes } from '@/lib/generator/generate'
 import { goalLabel } from '@/lib/options'
+import { BLOCK_WEEKS_KEY, blockStart, blockStatus, DEFAULT_BLOCK_WEEKS, nextDayIndex } from '@/lib/schedule'
 import { compactKg, totalVolume } from '@/lib/stats'
-import { SessionList } from './History'
+import { SessionList } from '@/components/SessionList'
 
 export function Dashboard() {
   const profile = useLiveQuery(getProfile, [])
@@ -22,14 +23,18 @@ export function Dashboard() {
   const logs = useLiveQuery(() => db.logs.where('status').equals('complete').toArray(), [])
   const inProgress = useLiveQuery(getInProgress, [])
   const lastBackup = useLiveQuery(lastBackupAt, [])
+  const blockWeeks = useLiveQuery(() => getSetting<number>(BLOCK_WEEKS_KEY), [])
   const [busy, setBusy] = useState(false)
 
   const goal = profile?.goals[0]
+  const next = plan && logs ? nextDayIndex(plan.days, logs) : -1
+  const block = plan ? blockStatus(blockStart(plan), blockWeeks ?? DEFAULT_BLOCK_WEEKS) : null
+  const blockLabel = block && (block.over ? 'Block finished' : `Week ${block.week} of ${block.weeks}${block.deload ? ' · deload' : ''}`)
   return (
     <>
       <PageHeader
         title={goal ? `${goalLabel(goal)} Block` : 'ApexForm'}
-        subtitle={profile ? `${profile.frequency} days a week · ${profile.session_length} min sessions` : undefined}
+        subtitle={profile ? [blockLabel, `${profile.frequency} days a week`, `${profile.session_length} min sessions`].filter(Boolean).join(' · ') : undefined}
       />
 
       <div className="mb-4 grid grid-cols-3 gap-2">
@@ -73,6 +78,34 @@ export function Dashboard() {
         </Link>
       )}
 
+      {plan && !inProgress && next >= 0 && (
+        <Link
+          to={`/workout/${next}`}
+          className="mb-4 flex items-center gap-3 rounded-xl border border-primary bg-primary/10 px-4 py-4"
+        >
+          <Play className="size-6" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-medium tracking-wide text-muted-foreground uppercase">Next up</span>
+            <span className="block truncate text-lg font-semibold">{plan.days[next].day_name}</span>
+            <span className="block text-sm text-muted-foreground">
+              {plan.days[next].focus} · ~{estimateDayMinutes(plan.days[next])} min
+              {block?.deload && ' · deload week'}
+            </span>
+          </span>
+          <ChevronRight className="size-5" />
+        </Link>
+      )}
+
+      {block?.over && (
+        <Link to="/plan" className="mb-4 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
+          <span className="flex-1">
+            <span className="block font-medium">Your {block.weeks}-week block is finished</span>
+            <span className="block text-sm text-muted-foreground">Start a new block, or regenerate your plan, on the Plan tab.</span>
+          </span>
+          <ChevronRight className="size-4" />
+        </Link>
+      )}
+
       {plan === null && (
         <Card>
           <CardHeader>
@@ -110,7 +143,12 @@ export function Dashboard() {
                 className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 pl-1"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{day.day_name}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-medium">{day.day_name}</span>
+                    {i === next && !inProgress && (
+                      <span className="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[0.65rem] font-medium text-primary uppercase">Next</span>
+                    )}
+                  </span>
                   <span className="block text-sm text-muted-foreground">
                     {day.exercises.slice(0, 3).map((e) => e.name).join(', ')}
                     {day.exercises.length > 3 && ` +${day.exercises.length - 3}`}

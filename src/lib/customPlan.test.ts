@@ -50,7 +50,7 @@ describe('custom plans', () => {
     expect(autoFocus([ex('A', 'Chest'), ex('B', 'Chest')])).toBe('Chest')
     expect(autoFocus([ex('A', 'Chest'), ex('B', 'Shoulders'), ex('C', 'Triceps')])).toBe('Chest, Shoulders & Triceps')
     expect(autoFocus(['Chest', 'Back', 'Quads', 'Hamstrings', 'Abs'].map((m, i) => ex(String(i), m as PlanExercise['muscle_group']))))
-      .toBe('Full body')
+      .toBe('Chest, Back, Quads +2')
   })
 
   it('accepts a complete draft', () => {

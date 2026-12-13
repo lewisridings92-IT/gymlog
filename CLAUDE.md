@@ -12,7 +12,7 @@ Personal strength-training planner and log, used by one person on an iPhone. Reb
 
 ## Stack
 
-React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (base-nova style, Base UI primitives, `cn` from the `cn` package), lucide icons, Dexie and `dexie-react-hooks`, React Router (hash router), Vitest with `fake-indexeddb`. Recharts for charts (colours as `--series-*` tokens in `src/index.css`).
+React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (base-nova style, Base UI primitives, `cn` from the `cn` package), lucide icons, Dexie and `dexie-react-hooks`, React Router (hash router), Vitest with `fake-indexeddb`, Playwright for end-to-end tests. Recharts for charts (colours as `--series-*` tokens in `src/index.css`).
 
 ## Layout
 
@@ -29,5 +29,6 @@ React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (base-nova style, Base UI pri
 
 - `npm run dev`: local dev server
 - `npm test`: unit tests
+- `npm run e2e`: Playwright end-to-end tests in `e2e/` (`*.e2e.ts`), on an emulated iPhone (WebKit) and Android phone (Chromium); also run in CI
 - `npm run lint`: oxlint
 - `npm run build`: type-check and build; `GITHUB_PAGES=1 npm run build` for the Pages build

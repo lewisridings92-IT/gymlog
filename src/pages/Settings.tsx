@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
+import { NativeSelect } from '@/components/NativeSelect'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,11 +11,13 @@ import {
   type Backup, backupDue, backupFileName, createBackup, daysSince, describeBackup, lastBackupAt, markBackedUp,
   parseBackup, resetEverything, restoreBackup,
 } from '@/db/backup'
-import { db } from '@/db/db'
+import { deleteCustomExercise, getCustomExercises } from '@/db/customExercises'
+import { db, getSetting, setSetting } from '@/db/db'
 import { addDemoHistory, removeDemoHistory } from '@/db/demo'
 import { generateAndSavePlan, getActivePlan, isCustomPlan } from '@/db/plans'
 import { isInstalled, isStoragePersisted, requestPersistentStorage } from '@/db/storage'
 import { saveFile } from '@/lib/share'
+import { BLOCK_WEEK_OPTIONS, BLOCK_WEEKS_KEY, DEFAULT_BLOCK_WEEKS } from '@/lib/schedule'
 import { shortDate } from '@/lib/stats'
 
 export function Settings() {
@@ -72,6 +75,8 @@ export function Settings() {
           </CardContent>
         </Card>
 
+        <BlockCard />
+        <MyExercisesCard />
         <ResetCard />
         {import.meta.env.DEV && <DevTools />}
       </div>
@@ -158,7 +163,8 @@ function BackupCard() {
           <div className="space-y-3 rounded-lg border border-border p-3 text-sm">
             <p>
               Backup from <strong>{shortDate(info.exportedAt)}</strong>: {info.sessions} sessions, {info.plans}{' '}
-              {info.plans === 1 ? 'plan' : 'plans'}, {info.anchors} anchor lifts.
+              {info.plans === 1 ? 'plan' : 'plans'}, {info.anchors} anchor lifts
+              {info.customExercises > 0 && `, ${info.customExercises} of your own exercises`}.
             </p>
             <p className="text-muted-foreground">
               Restoring <strong>replaces everything</strong> currently on this phone with this backup.
@@ -332,6 +338,78 @@ function DevTools() {
         </Button>
         {status && <p className="text-sm text-muted-foreground">{status}</p>}
       </CardContent>
+    </Card>
+  )
+}
+
+// ── Training blocks ──────────────────────────────────────────────────────────
+
+function BlockCard() {
+  const weeks = useLiveQuery(() => getSetting<number>(BLOCK_WEEKS_KEY), [])
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Training blocks</CardTitle>
+        <CardDescription>
+          Your plan runs in blocks. The last week of each block is a deload: about half the sets and 10% less weight, so
+          you recover before the next one.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>Block length</span>
+          <NativeSelect
+            className="w-32"
+            value={weeks ?? DEFAULT_BLOCK_WEEKS}
+            onChange={(e) => setSetting(BLOCK_WEEKS_KEY, Number(e.target.value))}
+          >
+            {BLOCK_WEEK_OPTIONS.map((w) => (
+              <option key={w} value={w}>
+                {w} weeks
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ── The user's own exercises ─────────────────────────────────────────────────
+
+function MyExercisesCard() {
+  const exercises = useLiveQuery(getCustomExercises, [])
+  if (!exercises) return null
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>My exercises</CardTitle>
+        <CardDescription>
+          {exercises.length
+            ? 'Exercises you added to the library. Removing one keeps it in plans and past sessions that use it.'
+            : "Exercises you add appear here. Add one from any exercise list with \"Can't find it? Create your own\"."}
+        </CardDescription>
+      </CardHeader>
+      {exercises.length > 0 && (
+        <CardContent>
+          <ul className="divide-y divide-border">
+            {exercises.map((e) => (
+              <li key={e.id} className="flex items-center gap-3 py-2">
+                <span className="flex-1 text-sm">
+                  {e.name}
+                  <span className="block text-xs text-muted-foreground">
+                    {e.muscle_group} · {e.equipment} · {e.compound ? 'Compound' : 'Isolation'}
+                    {e.timed && ' · Timed'}
+                  </span>
+                </span>
+                <ConfirmButton variant="ghost" size="sm" confirmLabel="Tap again" onConfirm={() => deleteCustomExercise(e.id!)}>
+                  Remove
+                </ConfirmButton>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      )}
     </Card>
   )
 }

@@ -19,6 +19,7 @@ async function seed() {
       sets: [{ weight: 50, reps: 12, completed: true }] }],
   })
   await setSetting('restTimer', { until: 1, total: 90, label: 'x' })
+  await db.customExercises.add({ name: 'Viking Press', muscle_group: 'Shoulders', equipment: 'Machine', compound: true })
 }
 
 beforeEach(async () => {
@@ -43,7 +44,21 @@ describe('backup round trip', () => {
     expect(await db.logs.toArray()).toEqual(before.logs)
     expect(await db.plans.toArray()).toEqual(before.plans)
     expect((await db.profile.toArray())[0].frequency).toBe(4)
-    expect(describeBackup(parsed.backup)).toEqual({ exportedAt: '2026-10-08T12:00:00.000Z', sessions: 1, plans: 1, anchors: 1 })
+    expect((await db.customExercises.toArray()).map((e) => e.name)).toEqual(['Viking Press'])
+    expect(describeBackup(parsed.backup)).toEqual({
+      exportedAt: '2026-10-08T12:00:00.000Z', sessions: 1, plans: 1, anchors: 1, customExercises: 1,
+    })
+  })
+
+  it('restores a backup made before custom exercises existed', async () => {
+    await seed()
+    const { customExercises: _none, ...oldData } = (await createBackup()).data
+    const parsed = parseBackup(JSON.stringify({ app: 'apexform', format: 1, schema: 1, exportedAt: 'x', data: oldData }))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    await restoreBackup(parsed.backup)
+    expect(await db.customExercises.count()).toBe(0)
+    expect(await db.logs.count()).toBe(1)
   })
 
   it('leaves out the rest timer', async () => {
@@ -72,6 +87,7 @@ describe('parseBackup', () => {
     ['another app', JSON.stringify({ app: 'other' }), /not an ApexForm backup/],
     ['newer format', JSON.stringify({ ...valid(), format: 99 }), /newer version/],
     ['missing table', JSON.stringify({ ...valid(), data: { ...valid().data, logs: undefined } }), /missing its logs/],
+    ['damaged exercise', JSON.stringify({ ...valid(), data: { ...valid().data, customExercises: [{ name: 1 }] } }), /exercise in the backup/],
     ['damaged log', JSON.stringify({ ...valid(), data: { ...valid().data, logs: [{ date: 5 }] } }), /Workout 1/],
   ])('rejects %s', (_, text, message) => {
     const r = parseBackup(text)

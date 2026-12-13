@@ -6,18 +6,22 @@ import { ConfirmButton } from '@/components/ConfirmButton'
 import { ExercisePicker } from '@/components/ExercisePicker'
 import { DayNameField, RenameDayButton } from '@/components/DayName'
 import { NameField } from '@/components/NameField'
+import { showToast } from '@/lib/toast'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, removePlanExercise, renameActivePlan,
+  addPlanExercise, generateAndSavePlan, getActivePlan, isCustomPlan, removePlanExercise, renameActivePlan, restartBlock,
+  restorePlanExercise,
 } from '@/db/plans'
+import { getSetting } from '@/db/db'
 import { getProfile } from '@/db/profile'
 import type { Equipment, PlanDay } from '@/db/types'
 import { countLabel } from '@/lib/customPlan'
 import { estimateDayMinutes } from '@/lib/generator/generate'
 import { MAX_PLAN_NAME } from '@/lib/planNames'
+import { BLOCK_WEEKS_KEY, blockStart, blockStatus, DEFAULT_BLOCK_WEEKS } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
 
 export function Plan() {
@@ -26,6 +30,8 @@ export function Plan() {
   const [open, setOpen] = useState<number | null>(0)
   const [busy, setBusy] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  const [showSummary, setShowSummary] = useState(false)
+  const blockWeeks = useLiveQuery(() => getSetting<number>(BLOCK_WEEKS_KEY), [])
 
   async function regenerate() {
     setBusy(true)
@@ -62,6 +68,7 @@ export function Plan() {
   }
 
   const custom = isCustomPlan(plan)
+  const block = blockStatus(blockStart(plan), blockWeeks ?? DEFAULT_BLOCK_WEEKS)
 
   return (
     <>
@@ -98,7 +105,41 @@ export function Plan() {
           </Button>
         )}
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">{plan.summary}</p>
+      {/* The generated summary is long, so it starts as two lines. */}
+      <div className="mb-3 text-sm text-muted-foreground">
+        <p className={cn(!showSummary && 'line-clamp-2')}>{plan.summary}</p>
+        {plan.summary.length > 110 && (
+          <button type="button" className="mt-0.5 text-foreground underline-offset-2 hover:underline" onClick={() => setShowSummary(!showSummary)}>
+            {showSummary ? 'Less' : 'More'}
+          </button>
+        )}
+      </div>
+
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-sm">
+        <span>
+          {block.over ? (
+            <span className="font-medium">Block finished ({block.weeks} weeks)</span>
+          ) : (
+            <>
+              <span className="font-medium">Week {block.week} of {block.weeks}</span>
+              <span className="text-muted-foreground">
+                {block.deload ? ' · deload week: fewer sets, lighter weights' : block.week === block.weeks - 1 ? ' · deload next week' : ''}
+              </span>
+            </>
+          )}
+        </span>
+        <ConfirmButton
+          variant={block.over ? 'default' : 'ghost'}
+          size="sm"
+          confirmLabel="Tap again"
+          onConfirm={async () => {
+            await restartBlock(plan.id!)
+            showToast({ text: `New ${block.weeks}-week block started`, duration: 3000 })
+          }}
+        >
+          {block.over ? 'Start new block' : 'Restart'}
+        </ConfirmButton>
+      </div>
 
       <div className="space-y-2">
         {plan.days.map((day, i) => (
@@ -236,7 +277,14 @@ function DayCard({
                     variant="destructive"
                     size="icon-sm"
                     aria-label={`Remove ${ex.name}`}
-                    onClick={() => removePlanExercise(planId, index, ex.name)}
+                    onClick={async () => {
+                      const removed = await removePlanExercise(planId, index, ex.name)
+                      if (!removed) return
+                      showToast({
+                        text: `Removed ${ex.name}`,
+                        action: { label: 'Undo', run: () => restorePlanExercise(planId, index, removed.exercise, removed.at) },
+                      })
+                    }}
                   >
                     <Trash2 />
                   </Button>

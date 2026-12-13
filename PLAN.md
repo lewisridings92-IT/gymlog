@@ -90,6 +90,20 @@ The app is only for the user, on their **iPhone**. There are no accounts and no 
 - Any plan and its days can be renamed from the Plan tab (pencil on the title; pencil beside each day on Home and the Plan tab). Day names must be unique within a plan (max 30 characters; plan names max 60). Logic is in `src/lib/planNames.ts`.
 - On generated plans, a rename stores the generator's name in `generated_name` (on the plan and on each renamed day). Regenerating puts the user's names back on days the generator names the same, skipping any that would clash. Not indexed, so no new Dexie version.
 
+## Usability round (added 2026-12-13)
+
+- **Next up** on Home: the plan day after the most recent finished session of that plan, in order (`src/lib/schedule.ts`).
+- **Swap during a workout:** same muscle and movement pattern first (`alternativesFor` in `src/lib/exercises.ts`). Keeps the planned targets; records `swapped_from` on the logged exercise. The plan is unchanged.
+- **Own exercises:** `customExercises` table (Dexie `version(2)`, a new table so no upgrade function), included in backups (optional in older backups). Mirrored into the in-memory library by `CustomExerciseSync` so lookups stay synchronous; the generator never uses them. Each gets a default movement pattern for its muscle.
+- **Undo** messages (`src/lib/toast.ts`, shown by `<Toaster />` in the layout, dismissed on navigation) for removing exercises/days and applying templates.
+- **Builder:** Duplicate day; templates (Full body, Upper/Lower, PPL) matched to the user's equipment (`src/lib/templates.ts`).
+- **Warm-ups and plates** for Barbell (20 kg bar) and EZ Bar (10 kg): bar × 10, then ~50/70/85% (`src/lib/warmup.ts`).
+- **Notes:** `note` on a logged exercise (shown next time as "Last time: …") and on a session.
+- **Training blocks:** `blockWeeks` setting (default 6); block starts at the plan's `block_started_at` or `created_at`. The last week is a deload: sessions started then halve the sets and take 10% off the weights (`deload: true` on the log). The v2 upgrade starts a block for the active plan on the day of the update, so older plans don't show as already finished.
+- **Renaming past sessions** is offered after renaming a day, so History and Next up follow the new name.
+- **Faster first load:** less-used screens are lazy routes; charts load only with History.
+- **End-to-end tests:** Playwright in `e2e/`, emulated iPhone 15 (WebKit) and Pixel 7 (Chromium), run in CI before deploy.
+
 ## Build phases
 
 1. **Setup:** Vite project, git, Tailwind/shadcn, dark theme, Dexie database, PWA setup.

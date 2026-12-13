@@ -1,4 +1,4 @@
-import type { Equipment, MuscleGroup } from '@/db/types'
+import type { CustomExercise, Equipment, MuscleGroup } from '@/db/types'
 
 // The movement an exercise trains. Splits ask for patterns so a week covers
 // each muscle in more than one way (e.g. both a hip hinge and a leg curl).
@@ -25,6 +25,8 @@ export interface Exercise {
   // Other muscles that do real work in the lift. Each set counts as half a set
   // for them when the weekly volume is worked out.
   assists: MuscleGroup[]
+  // Added by the user. Never chosen by the plan generator.
+  custom?: boolean
 }
 
 type Row = [name: string, equipment: Equipment, compound: boolean, pattern: Pattern, assists?: MuscleGroup[]]
@@ -195,11 +197,78 @@ const BY_NAME = new Map(EXERCISES.map((e) => [e.name, e]))
 const TIMED = new Set(['Plank', 'Dead Hang', "Farmer's Carry", "Kettlebell Farmer's Carry"])
 
 export function isTimed(name: string): boolean {
-  return TIMED.has(name)
+  return TIMED.has(name) || customTimed.has(name)
 }
 
 export function findExercise(name: string): Exercise | undefined {
-  return BY_NAME.get(name)
+  return BY_NAME.get(name) ?? customByName.get(name)
+}
+
+// ── Exercises the user added ─────────────────────────────────────────────────
+// Kept in the customExercises table and mirrored here (see CustomExerciseSync)
+// so lookups stay synchronous. The generator only uses EXERCISES.
+
+// A movement pattern for custom exercises, so swaps can offer similar lifts.
+const DEFAULT_PATTERN: Record<MuscleGroup, [compound: Pattern, isolation: Pattern]> = {
+  Chest: ['flat_press', 'fly'],
+  Back: ['row', 'pullover'],
+  Shoulders: ['overhead_press', 'lateral'],
+  Quads: ['squat', 'knee_ext'],
+  Hamstrings: ['hinge', 'leg_curl'],
+  Glutes: ['thrust', 'abduction'],
+  Calves: ['standing_calf', 'standing_calf'],
+  Biceps: ['chin_up', 'curl'],
+  Triceps: ['press', 'extension'],
+  Abs: ['stability', 'flexion'],
+  Forearms: ['grip', 'wrist'],
+}
+
+let customExercises: Exercise[] = []
+let customByName = new Map<string, Exercise>()
+let customTimed = new Set<string>()
+
+export function setCustomExercises(list: CustomExercise[]): void {
+  customExercises = list.map((c) => ({
+    name: c.name,
+    muscle_group: c.muscle_group,
+    equipment: c.equipment,
+    compound: c.compound,
+    pattern: DEFAULT_PATTERN[c.muscle_group][c.compound ? 0 : 1],
+    assists: [],
+    custom: true,
+  }))
+  customByName = new Map(customExercises.map((e) => [e.name, e]))
+  customTimed = new Set(list.filter((c) => c.timed).map((c) => c.name))
+}
+
+// The built-in library followed by the user's own exercises.
+export function allExercises(): Exercise[] {
+  return [...EXERCISES, ...customExercises]
+}
+
+// Returns a message if the name can't be used for a new exercise.
+export function validateExerciseName(name: string): string | null {
+  const trimmed = name.trim()
+  if (!trimmed) return 'Give the exercise a name'
+  if (trimmed.length > 40) return 'Keep it to 40 characters'
+  const key = trimmed.toLowerCase()
+  if (allExercises().some((e) => e.name.toLowerCase() === key)) return `"${trimmed}" is already in the library`
+  return null
+}
+
+// Library exercises (and the user's own) that could stand in for this one:
+// same muscle, same movement pattern first, then the rest of that muscle.
+// Equipment the user has comes first; the exercise itself is left out.
+export function alternativesFor(name: string, equipment: Equipment[], exclude: string[] = []): Exercise[] {
+  const ex = findExercise(name)
+  if (!ex) return []
+  const skip = new Set([name, ...exclude])
+  const rank = (e: Exercise) => (e.pattern === ex.pattern ? 0 : 2) + (equipment.includes(e.equipment) ? 0 : 1)
+  return allExercises()
+    .filter((e) => e.muscle_group === ex.muscle_group && !skip.has(e.name))
+    .map((e, i) => ({ e, i, r: rank(e) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map(({ e }) => e)
 }
 
 // Exercises for one muscle group that use only the given equipment.
